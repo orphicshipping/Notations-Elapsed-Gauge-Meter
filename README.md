@@ -2,7 +2,7 @@
 
 Purpose
 
-A separate portfolio/research project for GPU interface measurement, forensic investigation and simulation-first fuzzing. It is distinct from GaugeLink. Prioritize reproducible workflows and evidence over claims of a driver fix or novel vulnerability.
+A research project for GPU interface measurement, forensic investigation and simulation-first fuzzing. 
 
 Initial scope
 
