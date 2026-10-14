@@ -102,8 +102,9 @@ cannot support a physical energy conclusion.
 Repository inspected and cloned from `notationsystems/Notations-MicroGauge-Demo`,
 default branch `main`, commit `01898b0` (2026-10-14). Initial tree contained only
 README, LICENSE and .gitignore; no existing code architecture, AGENTS.md or work
-orders were present. Implementation is isolated on a review branch; the default
-branch and deployment remain unchanged.
+orders were present. The initial implementation was submitted on a review branch
+and subsequently merged via PR #1 at commit `4698861` on 2026-10-14. CI is a
+separate review increment. No deployment is included.
 
 `src/evidence.mjs` is an unchanged copy of the existing measurement UI's
 `diagnostics/evidence.mjs` from the offline-evidence deliverable dated 2026-10-14.
@@ -115,3 +116,13 @@ CLI ingestion without modifying that UI or its accepted model.
 Future work would need an independently reviewed acquisition contract, clock and
 unit semantics, and provider qualification evidence before supporting any native
 capture or physical energy analysis. Nothing in this increment establishes those.
+
+## Pull-request validation
+
+GitHub Actions runs the existing offline tests for pull requests targeting main on
+an Ubuntu 24.04 hosted runner with Node.js 24.19.0, matching the locally tested
+version. The job has a five-minute timeout, read-only contents permission and no
+persisted checkout credentials. Official checkout/setup-node v5.0.0 actions are
+pinned to verified full commit SHAs. No package installation, user secrets,
+artifacts, deployment, hardware capture or external experimental workload is used.
+Action/runtime setup may download official GitHub/Node.js distribution files.

@@ -1,0 +1,33 @@
+name: Scientific backend tests
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scientific-backend-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  offline-tests:
+    name: Offline tests (Node 24.19.0)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Set up tested Node.js version
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Run dependency-free offline tests
+        run: node --test tests/*.test.mjs
+      - name: Check patch whitespace
+        run: git diff --check HEAD^ HEAD
