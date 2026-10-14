@@ -30,3 +30,13 @@ Related work
 Repository status
 
 The public README is still title-only. Two publication attempts returned cancellation; readback confirmed no change. A fuller draft exists in the prior workspace, but do not assume this window can access it. Inspect the current repository before editing.
+
+## Offline scientific backend
+
+A dependency-free Node.js backend now provides bounded evidence ingestion,
+explicit synthetic/reference/replay/observed provenance, immutable source records,
+and fail-closed descriptive temperature analysis. It has no hardware or network
+access and cannot authorize actions. See [the contract and limitations](docs/SCIENTIFIC-BACKEND.md).
+
+Run `npm test` or analyze an existing envelope with
+`node src/cli.mjs /path/to/scientific-envelope.json` (Node.js 22+).
