@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink} from 'node:fs/promises';
+import {join, dirname} from 'node:path';
+import {tmpdir} from 'node:os';
+import {buildStatic, WEB_FILES, BROWSER_FILES} from '../scripts/build.mjs';
+
+async function source() {
+  const root = await mkdtemp(join(tmpdir(), 'microgauge-build-test-'));
+  for (const p of [...WEB_FILES.map(p => 'web/' + p), ...BROWSER_FILES.map(p => 'src/' + p), 'LICENSE']) {
+    await mkdir(dirname(join(root, p)), {recursive: true});
+    await writeFile(join(root, p), `fixture ${p}\n`);
+  }
+  return root;
+}
+async function list(root, prefix = '') {
+  const result = [];
+  for (const item of await readdir(join(root, prefix), {withFileTypes: true})) {
+    const p = prefix ? `${prefix}/${item.name}` : item.name;
+    result.push(...(item.isDirectory() ? await list(root, p) : [p]));
+  }
+  return result.sort();
+}
+
+test('static build exports only allowlisted runtime and license files deterministically', async () => {
+  const root = await source();
+  try {
+    await writeFile(join(root, 'web', 'private-evidence.json'), 'must never publish');
+    await writeFile(join(root, '.env'), 'must never publish');
+    const first = await buildStatic(root);
+    assert.deepEqual(await list(first.directory), [...first.files].sort());
+    assert.match(await readFile(join(first.directory, 'index.html'), 'utf8'), /\.\/web\//);
+    assert.ok(first.files.includes('src/browser.mjs'));
+    assert.equal(first.files.some(p => /cli|scientific\.mjs|content-identity|tests|private|\.env/.test(p)), false);
+    await writeFile(join(first.directory, 'stale.txt'), 'generated output left from an old build');
+    const second = await buildStatic(root);
+    assert.deepEqual(await list(second.directory), [...first.files].sort());
+    assert.equal(await readFile(join(second.directory, 'web/index.html'), 'utf8'), 'fixture web/index.html\n');
+  } finally {await rm(root, {recursive: true, force: true});}
+});
+
+test('failed source validation preserves the last successful generated output', async () => {
+  const root = await source();
+  try {
+    const first = await buildStatic(root);
+    const before = await readFile(join(first.directory, 'web/index.html'), 'utf8');
+    await rm(join(root, 'src/browser.mjs'));
+    await assert.rejects(buildStatic(root));
+    assert.equal(await readFile(join(first.directory, 'web/index.html'), 'utf8'), before);
+    assert.equal((await readdir(root)).some(p => p.startsWith('.microgauge-build-')), false);
+  } finally {await rm(root, {recursive: true, force: true});}
+});
+
+test('unrecognized output and symlinked source fail closed', async () => {
+  const root = await source();
+  try {
+    await mkdir(join(root, 'public'));
+    await writeFile(join(root, 'public/keep.txt'), 'user-owned content');
+    await assert.rejects(buildStatic(root), /unrecognized/);
+    assert.equal(await readFile(join(root, 'public/keep.txt'), 'utf8'), 'user-owned content');
+    await rm(join(root, 'public'), {recursive: true});
+    await rm(join(root, 'src/browser.mjs'));
+    await symlink(join(root, 'LICENSE'), join(root, 'src/browser.mjs'));
+    await assert.rejects(buildStatic(root), /regular file/);
+    await rm(join(root, 'src'), {recursive: true});
+    await symlink(join(root, 'web'), join(root, 'src'));
+    await assert.rejects(buildStatic(root), /directory must not be a symlink/);
+  } finally {await rm(root, {recursive: true, force: true});}
+});

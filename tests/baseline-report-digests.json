@@ -1,0 +1,31 @@
+{
+  "sourceCommit": "fda49af0bb38c4b9bea5627dd6e5af2c6ca33c0d",
+  "scope": "Invented fixtures only; baseline content identity, not physical validation.",
+  "records": {
+    "mixed": {
+      "inputSha256": "3df3f5f04d04e9547cedcf400512017e9bdab00fd1d6738fbad4e03cf1db643b",
+      "procedureSha256": "83f8adb7e96b9b820cc0d33f9902af517a4c56bc54a05e3367682d265ac69cc9",
+      "reportSha256": "904aa084ec69ca16a7769eef32d3c359dbd822702ba26f2f87a831f90dabaebd"
+    },
+    "passing": {
+      "inputSha256": "b15b1f28048da68f4488ae9d3e5fa76648da6ac93e6881555e2dbab355c058ae",
+      "procedureSha256": "83f8adb7e96b9b820cc0d33f9902af517a4c56bc54a05e3367682d265ac69cc9",
+      "reportSha256": "408964616c7b51d29e3ee01864957ddc8200f63aedf84d57c9a35456b237b5cd"
+    },
+    "threshold": {
+      "inputSha256": "b0d5ce6e6a2250ac18238ceb856c163aedf9dbddddfde39bfa97ede1ce4bad85",
+      "procedureSha256": "83f8adb7e96b9b820cc0d33f9902af517a4c56bc54a05e3367682d265ac69cc9",
+      "reportSha256": "e736c9469ff32f67b8542aa8840ac9b21525e0ae46bc2a0ca6daa410dbdeae85"
+    },
+    "unknown-age": {
+      "inputSha256": "361d7556030a04a8ef21a5374da2eca484e818d90e1ab26422088aa5a6e3404c",
+      "procedureSha256": "83f8adb7e96b9b820cc0d33f9902af517a4c56bc54a05e3367682d265ac69cc9",
+      "reportSha256": "ea318bee2db041868bae420ec515e1ea6f7ebda7a02d6ae149fb99ec8a53914e"
+    },
+    "failed-provider": {
+      "inputSha256": "588e59da2e063c0ca9d8fb2a6d9e515d04f4c545456ab236dd90862488db6d07",
+      "procedureSha256": "83f8adb7e96b9b820cc0d33f9902af517a4c56bc54a05e3367682d265ac69cc9",
+      "reportSha256": "7a86300f672fa47f2aa3813754c6c548cdafd53b1d7d2b90f8b8ffb4495182d1"
+    }
+  }
+}

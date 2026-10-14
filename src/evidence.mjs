@@ -1,6 +1,7 @@
 /** Offline assertions only. This module cannot qualify hardware or authorize action. */
+import {PROCEDURE} from './procedure.mjs';
 const SCHEMA = 'microgauge-evidence/1';
-const REQUIRED = ['gpu.temperature', 'cpu.temperature'];
+const REQUIRED = PROCEDURE.requiredMetrics;
 const MAX_BYTES = 1024 * 1024;
 const NOTICE = 'Imported provider and freshness claims are unverified assertions. Offline checks do not qualify hardware or authorize action.';
 
@@ -109,20 +110,20 @@ export function evaluateFrame(session, index) {
   const end = Date.parse(frame.bracket.end);
   const readings = frame.readings.map(reading => {
     const ageMs = reading.sensorTimestamp === null ? null : end - Date.parse(reading.sensorTimestamp);
-    const freshness = ageMs === null || reading.sensorEvidenceId === null ? 'unknown' : ageMs < 0 ? 'future' : ageMs > 2000 ? 'stale' : 'asserted-fresh';
+    const freshness = ageMs === null || reading.sensorEvidenceId === null ? 'unknown' : ageMs < 0 ? 'future' : ageMs > PROCEDURE.suppliedSensorAge.maximumMs ? 'stale' : 'asserted-fresh';
     return {...reading, ageMs, freshness};
   });
   // Every reported Celsius channel is subject to the temperature safety gate,
   // even if it is additional to the minimum GPU and CPU requirements.
   for (const reading of readings) {
     const label = `${reading.metric} (${reading.resourceId})`;
-    if (reading.value < 0) reasons.push(`${label}: negative or sentinel value.`);
-    if (reading.value >= 80) reasons.push(`${label}: temperature is at or above 80 °C.`);
+    if (reading.value < PROCEDURE.temperature.rejectBelow) reasons.push(`${label}: negative or sentinel value.`);
+    if (reading.value >= PROCEDURE.temperature.rejectAtOrAbove) reasons.push(`${label}: temperature is at or above ${PROCEDURE.temperature.rejectAtOrAbove} °C.`);
     if (reading.status !== 'valid') reasons.push(`${label}: status is ${reading.status}.`);
     if (!reading.qualified) reasons.push(`${label}: reading is unqualified.`);
     if (reading.freshness === 'unknown') reasons.push(`${label}: sensor age or freshness evidence is unknown.`);
     if (reading.freshness === 'future') reasons.push(`${label}: sensor timestamp is after the bracket end.`);
-    if (reading.freshness === 'stale') reasons.push(`${label}: sensor age exceeds 2000 ms.`);
+    if (reading.freshness === 'stale') reasons.push(`${label}: sensor age exceeds ${PROCEDURE.suppliedSensorAge.maximumMs} ms.`);
   }
   for (const metric of REQUIRED) {
     const matches = readings.filter(reading => reading.metric === metric);

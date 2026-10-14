@@ -1,4 +1,4 @@
-name: Scientific backend tests
+name: MicroGauge offline validation
 
 on:
   pull_request:
@@ -28,6 +28,35 @@ jobs:
           node-version: '24.19.0'
           package-manager-cache: false
       - name: Run dependency-free offline tests
-        run: node --test tests/*.test.mjs
+        run: npm test
+      - name: Build allowlisted static demo
+        run: npm run build
       - name: Check patch whitespace
         run: git diff --check HEAD^ HEAD
+
+  browser-tests:
+    name: Chromium offline demo regression
+    needs: offline-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/microgauge-browser-binaries
+      NODE_PATH: ${{ runner.temp }}/microgauge-browser-qa/node_modules
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Set up tested Node.js version
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Install pinned browser-test tooling only
+        run: |
+          npm install --prefix "$RUNNER_TEMP/microgauge-browser-qa" --no-save --package-lock=false --ignore-scripts --omit=optional --no-audit --no-fund playwright@1.58.2
+          node "$RUNNER_TEMP/microgauge-browser-qa/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Build and exercise only the loopback demo
+        run: |
+          npm run build
+          node scripts/browser-smoke.cjs

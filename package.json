@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Dependency-free, offline evidence ingestion and descriptive analysis",
-  "engines": {"node": ">=22"},
-  "scripts": {"test": "node --test tests/*.test.mjs"}
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs web/tests/*.test.mjs web/tests/*.test.cjs",
+    "build": "node scripts/build.mjs",
+    "test:browser": "node scripts/browser-smoke.cjs"
+  }
 }
