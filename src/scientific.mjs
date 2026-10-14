@@ -1,6 +1,9 @@
 /** Offline only. No clocks, collection, network, hardware or authorization APIs. */
 import {createHash} from 'node:crypto';
 import {parseEvidence, evaluateFrame} from './evidence.mjs';
+import {PROCEDURE} from './procedure.mjs';
+import {contentSHA256} from './content-identity.mjs';
+const PROCEDURE_SHA256 = contentSHA256(PROCEDURE);
 
 export const SCHEMA = 'microgauge-scientific/1';
 const KINDS = ['synthetic', 'reference', 'replay', 'observed'];
@@ -89,7 +92,8 @@ export function analyze(raw) {
       // Incremental mean avoids overflow from summing many finite values.
       mean: values.length ? values.reduce((mean, value, i) => mean + (value - mean) / (i + 1), 0) : null};
   });
-  return freeze({schema: SCHEMA, inputSha256: record.sha256, sessionId: session.sessionId,
+  const report = {schema: SCHEMA, inputSha256: record.sha256, sessionId: session.sessionId,
+    procedure: {definition: PROCEDURE, sha256: PROCEDURE_SHA256},
     provenance, provenanceVerified: false, providerClaimsVerified: false, actionable: false,
     status: frames.every(f => f.status === 'offline-checks-only') ? 'offline-checks-only' : 'refused',
     frameCount: frames.length, refusedFrameCount: frames.filter(f => f.status === 'refused').length,
@@ -100,6 +104,8 @@ export function analyze(raw) {
       'Statistics include only frames passing all offline checks; duplicates and unchanged samples retain their original weight.',
       'No interpolation, time weighting, cross-resource pooling, causal attribution or hardware health verdict.',
       'Polling times and value changes do not establish sensor freshness. Unknown age remains unknown.',
-      'No qualified wall-power or current collector is established. No physical energy is calculated.'
-    ]});
+      'No qualified wall-power or current collector is established. No physical energy is calculated.',
+      'Procedure and report hashes identify content only, not execution occurrences, origin authenticity or scientific validity.'
+    ]};
+  return freeze({...report, reportSha256: contentSHA256(report)});
 }
