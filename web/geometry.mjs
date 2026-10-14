@@ -1,0 +1,30 @@
+// Converts our bounded, locally generated chart primitives into real triangle geometry.
+// The input is a scene description, not a rendered SVG image or a canvas texture.
+import {ShapeUtils,Vector2} from './vendor/three.module.js';
+export function parsePath(d){const tokens=d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g)||[];let i=0,cmd=null,x=0,y=0,points=[],paths=[];const flush=()=>{if(points.length)paths.push(points);points=[];};const number=()=>{const n=Number(tokens[i++]);if(!Number.isFinite(n))throw Error('Invalid chart path');return n;};while(i<tokens.length){if(/^[a-zA-Z]$/.test(tokens[i]))cmd=tokens[i++];if(!cmd)throw Error('Missing chart command');const rel=cmd===cmd.toLowerCase();switch(cmd.toUpperCase()){case'M':{flush();const a=number(),b=number();x=rel?x+a:a;y=rel?y+b:b;points.push([x,y]);cmd=rel?'l':'L';break;}case'L':{const a=number(),b=number();x=rel?x+a:a;y=rel?y+b:b;points.push([x,y]);break;}case'H':{const a=number();x=rel?x+a:a;points.push([x,y]);break;}case'V':{const a=number();y=rel?y+a:a;points.push([x,y]);break;}case'Z':if(points.length){[x,y]=points[0];points.push([x,y]);}flush();cmd=null;break;default:throw Error('Unsupported chart command: '+cmd);}}flush();return paths;}
+export function rgba(value,alpha=1){if(value.startsWith('#')){let hex=value.slice(1);if(hex.length===3)hex=[...hex].map(c=>c+c).join('');if(!/^[\da-f]{6}$/i.test(hex))throw Error('Unsupported colour');return[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).concat(alpha);}const m=value.match(/^rgb\(([\d.,\s]+)\)$/);if(m)return m[1].split(',').map(Number).map(n=>n/255).concat(alpha);throw Error('Unsupported chart colour: '+value);}
+export class TriangleBuilder{
+ constructor(){this.positions=[];this.colors=[];}
+ vertex(p,c){this.positions.push(p[0],p[1],0);this.colors.push(...c);}
+ triangle(a,b,c,color){this.vertex(a,typeof color==='function'?color(a):color);this.vertex(b,typeof color==='function'?color(b):color);this.vertex(c,typeof color==='function'?color(c):color);}
+ quad(a,b,c,d,color){this.triangle(a,b,c,color);this.triangle(a,c,d,color);}
+ rect(x,y,w,h,color){this.quad([x,y],[x+w,y],[x+w,y+h],[x,y+h],color);}
+ segment(a,b,width,color){const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(!len)return;const nx=-dy/len*width/2,ny=dx/len*width/2;this.quad([a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny],color);}
+ stroke(points,width,color,dashes=[]){if(dashes.length){let phase=0,remaining=dashes[0];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);let offset=0;while(offset<length){const step=Math.min(remaining,length-offset),p=t=>[a[0]+(b[0]-a[0])*t/length,a[1]+(b[1]-a[1])*t/length];if(phase%2===0)this.segment(p(offset),p(offset+step),width,color);offset+=step;remaining-=step;if(remaining<1e-7){phase=(phase+1)%dashes.length;remaining=dashes[phase];}}}return;}
+ // Mitered strip: preserves the old SVG's default joins without GL line-width limits.
+ const clean=points.filter((p,i)=>!i||p[0]!==points[i-1][0]||p[1]!==points[i-1][1]);if(clean.length<2)return;
+ const normal=(a,b)=>{let dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);return[-dy/len,dx/len];};
+ const offsets=clean.map((p,i)=>{let n=i===0?normal(p,clean[1]):normal(clean[i-1],p);if(i>0&&i<clean.length-1){const m=normal(p,clean[i+1]),mx=n[0]+m[0],my=n[1]+m[1],den=mx*m[0]+my*m[1];if(Math.abs(den)>.001){const scale=Math.min(4,1/den)*width/2;return[mx*scale,my*scale];}}return[n[0]*width/2,n[1]*width/2];});
+ for(let i=1;i<clean.length;i++){let a=clean[i-1],b=clean[i],u=offsets[i-1],v=offsets[i];this.quad([a[0]+u[0],a[1]+u[1]],[b[0]+v[0],b[1]+v[1]],[b[0]-v[0],b[1]-v[1]],[a[0]-u[0],a[1]-u[1]],color);}}
+ polygon(points,color){if(points.length<3)return;const contour=points.map(p=>new Vector2(...p));for(const face of ShapeUtils.triangulateShape(contour,[]))this.triangle(points[face[0]],points[face[1]],points[face[2]],color);}
+ circle(x,y,r,color){for(let i=0;i<32;i++){let a=i*Math.PI/16,b=(i+1)*Math.PI/16;this.triangle([x,y],[x+Math.cos(a)*r,y+Math.sin(a)*r],[x+Math.cos(b)*r,y+Math.sin(b)*r],color);}}
+ hatch(x,y,w,h){for(let k=Math.floor((x+y)/6);k<=Math.ceil((x+w+y+h)/6);k++){let sum=k*6,lo=Math.max(x,sum-y-h),hi=Math.min(x+w,sum-y);if(hi>lo)this.segment([lo,sum-lo],[hi,sum-hi],1,rgba('#e2e8eb'));}}
+}
+export function compileChart(root,dpr=1){const seams=[];const out=new TriangleBuilder(),stats={paths:0,rects:0,circles:0,missingRects:0,channels:[]};for(const el of root.children){const tag=el.tagName.toLowerCase();if(tag!=='rect'&&seams.length){for(const [x,y,w,alpha]of seams)out.rect(x,y,w,1/dpr,rgba('#000',alpha));seams.length=0;}if(['defs','text','title','desc'].includes(tag))continue;const attr=(n,d)=>el.getAttribute(n)??d,num=(n,d=0)=>Number(attr(n,d)),opacity=num('opacity',1),fill=attr('fill','#000'),stroke=attr('stroke','none'),width=num('stroke-width',1);let paths=[];
+ if(tag==='path'){stats.paths++;if(el.hasAttribute('data-channel'))stats.channels.push(attr('data-channel'));paths=parsePath(attr('d',''));}
+ else if(tag==='rect'){stats.rects++;const x=num('x'),y=num('y'),w=num('width'),h=num('height');paths=[[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]];if(fill.startsWith('rgb(')){const boundary=(y+h)*dpr,fraction=boundary-Math.floor(boundary);if(fraction>0)seams.push([x,Math.floor(boundary)/dpr,w,fraction*(1-fraction)]);}if(fill==='url(#missing)'){stats.missingRects++;out.hatch(x,y,w,h);}}
+ else if(tag==='circle'){stats.circles++;if(fill!=='none')out.circle(num('cx'),num('cy'),num('r'),rgba(fill,opacity));continue;}
+ else throw Error('Unsupported chart primitive: '+tag);
+ if(fill!=='none'&&fill!=='url(#missing)')for(const points of paths){if(fill==='url(#amber-fill)'){const min=Math.min(...points.map(p=>p[1])),max=Math.max(...points.map(p=>p[1]));out.polygon(points,p=>rgba('#ff9900',opacity*(.25-.24*(p[1]-min)/Math.max(1,max-min))));}else out.polygon(points,rgba(fill,opacity));}
+ if(stroke!=='none')for(const points of paths)out.stroke(points,width,rgba(stroke,opacity),attr('stroke-dasharray','').split(/[ ,]+/).filter(Boolean).map(Number));
+ }return{positions:out.positions,colors:out.colors,stats};}

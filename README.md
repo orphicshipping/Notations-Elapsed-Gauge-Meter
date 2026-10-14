@@ -40,3 +40,24 @@ access and cannot authorize actions. See [the contract and limitations](docs/SCI
 
 Run `npm test` or analyze an existing envelope with
 `node src/cli.mjs /path/to/scientific-envelope.json` (Node.js 22+).
+
+## Presentable offline demo
+
+Build the self-contained browser demo with `npm run build` (Node.js 22+; no
+installation step). Serve the generated `public/` directory with a static HTTP
+server and open `/web/` on localhost or HTTPS. The root page links there too.
+The browser workbench offers five invented scenarios, exact local-file import and
+export, per-frame refusal explanations, full-record summaries, and separate input,
+procedure and report identities. Selected files stay in browser memory; there is
+no upload service, live collector, local persistence or hardware authorization.
+
+`npm test` runs backend, browser-adapter and UI regression tests. Pull-request CI
+also exercises the built demo in Chromium on loopback. See
+[the browser integration and regression contract](docs/SCIENTIFIC-BACKEND.md#browser-integration-and-regression-contract)
+for precise scope and limitations. Original synthetic charts remain explicitly
+separate from imported evidence and do not imply physical energy measurements.
+
+Vercel configuration builds `public/` without installing application dependencies.
+A feature-branch push may cause a preview through an existing repository connection;
+this repository does not change deployment protection, custom domains or production
+promotion settings. A hosting READY state is not a scientific validation result.
