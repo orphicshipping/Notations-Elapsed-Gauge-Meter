@@ -16,7 +16,7 @@ export const DECISION_RULE = freeze({
   pass: 'value + U < rejectAtOrAbove AND value − U >= rejectBelow',
   fail: 'value − U >= rejectAtOrAbove OR value + U < rejectBelow',
   indeterminate: 'otherwise (interval straddles a limit), or uncertainty not supplied',
-  frame: 'FAIL if any reading FAILs; else INDETERMINATE if any reading is INDETERMINATE or a non-thermal offline check refused the frame; else PASS',
+  frame: 'REFUSED if provider, frame, required metric or reading eligibility fails; otherwise FAIL if any eligible reading FAILs, else INDETERMINATE if any is INDETERMINATE, else PASS',
   scope: 'Per-reading statements only. No covariance, no pooling, no guard-band optimisation.'
 });
 const validated = new WeakSet();
@@ -83,18 +83,35 @@ export function summarizeSourceV2(record, inputSha256) {
   const s = record.evidence;
   const frames = s.frames.map((frame, f) => {
     const offline = evaluateFrame({...s, frames: [frame]}, 0);
-    const readings = frame.readings.map((rd, r) => ({metric: rd.metric, resourceId: rd.resourceId, unit: rd.unit, value: rd.value,
-      uncertainty: record.uncertainty[f][r], ...decideReading(rd.value, record.uncertainty[f][r])}));
+    const globalReasons = [];
+    if (s.provider.status !== 'qualified') globalReasons.push('PROVIDER_NOT_QUALIFIED');
+    if (!s.provider.evidenceIds.length) globalReasons.push('PROVIDER_EVIDENCE_MISSING');
+    if (frame.gapReason) globalReasons.push('RECORDED_GAP');
+    const eligibilityReasons = [...globalReasons];
+    if (s.requiredMetrics.some(metric => !frame.readings.some(rd => rd.metric === metric))) eligibilityReasons.push('REQUIRED_METRIC_MISSING');
+    const readings = frame.readings.map((rd, r) => {
+      const reasons = [...globalReasons];
+      if (rd.status !== 'valid') reasons.push('READING_NOT_VALID');
+      if (!rd.qualified) reasons.push('READING_NOT_QUALIFIED');
+      if (offline.readings[r].freshness !== 'asserted-fresh') reasons.push('SENSOR_AGE_NOT_ELIGIBLE');
+      if (rd.value < 0) reasons.push('NEGATIVE_OR_SENTINEL');
+      const eligible = reasons.length === 0;
+      eligibilityReasons.push(...reasons);
+      return {metric: rd.metric, resourceId: rd.resourceId, unit: rd.unit, value: rd.value,
+        uncertainty: record.uncertainty[f][r], eligible, eligibilityReasons: reasons,
+        ...(eligible ? decideReading(rd.value, record.uncertainty[f][r]) :
+          {decision: null, reason: 'reading ineligible for conformance', expandedUncertainty: null, interval: null})};
+    });
     const nonThermal = offline.reasons.filter(x => !THERMAL.test(x));
-    const decision = readings.some(x => x.decision === 'FAIL') ? 'FAIL'
-      : (readings.some(x => x.decision === 'INDETERMINATE') || nonThermal.length || readings.length === 0) ? 'INDETERMINATE' : 'PASS';
-    return {index: f, frameId: frame.id, decision, offlineStatus: offline.status, nonThermalReasons: nonThermal, readings};
+    const decision = eligibilityReasons.length ? 'REFUSED' : readings.some(x => x.decision === 'FAIL') ? 'FAIL'
+      : readings.some(x => x.decision === 'INDETERMINATE') ? 'INDETERMINATE' : 'PASS';
+    return {index: f, frameId: frame.id, decision, eligibilityReasons: [...new Set(eligibilityReasons)], offlineStatus: offline.status, nonThermalReasons: nonThermal, readings};
   });
   const all = frames.flatMap(f => f.readings);
   return freeze({schema: SCHEMA_V2, inputSha256, decisionRule: DECISION_RULE, migratedFrom: record.migratedFrom,
     actionable: false, provenanceVerified: false, uncertaintyVerified: false,
     uncertaintyCompleteness: {supplied: all.filter(x => x.uncertainty.state === SUPPLIED).length, notSupplied: all.filter(x => x.uncertainty.state !== SUPPLIED).length},
-    counts: Object.fromEntries(DECISIONS.map(d => [d, frames.filter(f => f.decision === d).length])),
+    counts: Object.fromEntries([...DECISIONS, 'REFUSED'].map(d => [d, frames.filter(f => f.decision === d).length])),
     frames,
     limitations: ['Uncertainty statements are unverified source assertions.', 'Each statement is evaluated alone; correlated errors (shared gain, offset, reference, clock) are not yet propagated.', 'Not-supplied uncertainty is never treated as zero and yields INDETERMINATE.']});
 }

@@ -43,7 +43,8 @@ export function initializeEvidenceUI(adapter, doc, clock) {
   const request=++revision;stop();busy=true;controls();put('import-status','Reading and checking locally… Previous results remain visible until this succeeds.');
   try{
    const raw=await read();if(request!==revision)return;
-   const [candidate,analysis]=await Promise.all([adapter.ingestText(raw),adapter.analyzeText(raw)]);if(request!==revision)return;
+   const candidate=await adapter.ingestText(raw);if(request!==revision)return;
+   const analysis=await adapter.analyzeSource(candidate);if(request!==revision)return;
    record=candidate;report=analysis;position=0;origin=source;
    put('import-status',source==='synthetic'?`Synthetic example loaded: ${report.frameCount} frames, ${report.refusedFrameCount} refused. All readings are invented.`:`Imported ${report.frameCount} frames; ${report.refusedFrameCount} refused. Source claims remain unverified.`);
   }catch(error){if(request!==revision)return;put('import-status',`Could not load evidence: ${error.message} ${record?'Previous source and results retained.':'Load a synthetic scenario or a valid scientific envelope to try again.'}`);}
@@ -57,7 +58,7 @@ export function initializeEvidenceUI(adapter, doc, clock) {
  $('demo').addEventListener('click',demo);
  $('file').addEventListener('change',event=>{const file=event.target.files?.[0];if(!file)return;return load(async()=>{if(file.size>1048576)throw Error('File exceeds the 1 MiB limit.');return adapter.decodeEvidenceBytes(new Uint8Array(await file.arrayBuffer()));},'imported');});
  $('clear').addEventListener('click',()=>{revision++;stop();busy=false;record=null;report=null;position=0;$('file').value='';put('import-status','Workbench cleared. Your source file is unchanged.');render();});
- function download(content,name){const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();clock.setTimeout(()=>URL.revokeObjectURL(url),1000);put('import-status','Downloaded locally. No data was transmitted.');}
+ function download(content,name){const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();clock.setTimeout(()=>URL.revokeObjectURL(url),1000);put('import-status','Download requested locally. No data was transmitted.');}
  $('download').addEventListener('click',()=>{if(record&&!busy)download(record.raw,'microgauge-original-source.json');});
  $('report-download').addEventListener('click',()=>{if(report&&!busy)download(JSON.stringify(report,null,2),'microgauge-descriptive-report.json');});
  clock.addEventListener('gaugepanelchange',event=>{if(event.detail.active!=='evidence')stop();});

@@ -1,5 +1,6 @@
 /** Offline assertions only. This module cannot qualify hardware or authorize action. */
-import {PROCEDURE} from './procedure.mjs';
+import {PROCEDURE, getQuantityLimit} from './procedure.mjs';
+const TEMPERATURE_LIMIT = getQuantityLimit(PROCEDURE.id, 'temperature', '°C');
 const SCHEMA = 'microgauge-evidence/1';
 const REQUIRED = PROCEDURE.requiredMetrics;
 const MAX_BYTES = 1024 * 1024;
@@ -117,8 +118,8 @@ export function evaluateFrame(session, index) {
   // even if it is additional to the minimum GPU and CPU requirements.
   for (const reading of readings) {
     const label = `${reading.metric} (${reading.resourceId})`;
-    if (reading.value < PROCEDURE.temperature.rejectBelow) reasons.push(`${label}: negative or sentinel value.`);
-    if (reading.value >= PROCEDURE.temperature.rejectAtOrAbove) reasons.push(`${label}: temperature is at or above ${PROCEDURE.temperature.rejectAtOrAbove} °C.`);
+    if (reading.value < TEMPERATURE_LIMIT.rejectBelow) reasons.push(`${label}: negative or sentinel value.`);
+    if (reading.value >= TEMPERATURE_LIMIT.rejectAtOrAbove) reasons.push(`${label}: temperature is at or above ${TEMPERATURE_LIMIT.rejectAtOrAbove} °C.`);
     if (reading.status !== 'valid') reasons.push(`${label}: status is ${reading.status}.`);
     if (!reading.qualified) reasons.push(`${label}: reading is unqualified.`);
     if (reading.freshness === 'unknown') reasons.push(`${label}: sensor age or freshness evidence is unknown.`);

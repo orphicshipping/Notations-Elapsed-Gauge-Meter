@@ -53,7 +53,7 @@ test('frame decisions on demo evidence with supplied uncertainty', () => {
   const r = analyzeV2(JSON.stringify(v2(() => sup(0.5))));
   assert.equal(r.frames[3].decision, 'INDETERMINATE');  // 80 °C ± 1 straddles the limit; /1 refuses this frame outright
   assert.equal(analyzeV2(JSON.stringify(v2(() => sup(0)))).frames[3].decision, 'FAIL');
-  assert.equal(r.frames[2].decision, 'INDETERMINATE');  // recorded gap, no readings
+  assert.equal(r.frames[2].decision, 'REFUSED');  // recorded gap, no readings
   assert.equal(r.frames[0].decision, 'PASS');
   assert.ok(Object.isFrozen(r) && Object.isFrozen(r.frames[0].readings[0]));
 });
@@ -81,6 +81,6 @@ test('property: report is deterministic and order of uncertainty fill only affec
     const a = analyzeV2(JSON.stringify(doc)), b = analyzeV2(JSON.stringify(doc));
     assert.equal(a.reportSha256, b.reportSha256);
     assert.equal(a.uncertaintyCompleteness.supplied + a.uncertaintyCompleteness.notSupplied, doc.evidence.frames.reduce((s, f) => s + f.readings.length, 0));
-    assert.equal(a.counts.PASS + a.counts.FAIL + a.counts.INDETERMINATE, doc.evidence.frames.length);
+    assert.equal(a.counts.PASS + a.counts.FAIL + a.counts.INDETERMINATE + a.counts.REFUSED, doc.evidence.frames.length);
   }
 });

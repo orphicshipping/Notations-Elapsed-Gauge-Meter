@@ -87,7 +87,7 @@ test('CI uses runtime shell paths rather than unavailable job-level runner conte
 
 test('candidate branch disables Vercel auto-deployment explicitly', async () => {
   const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
-  assert.deepEqual(config.git.deploymentEnabled, {'work/test-offline-gpu-setup': false});
+  assert.deepEqual(config.git.deploymentEnabled, {'work/test-offline-gpu-setup': false, 'work/review-p1-reconciliation': false});
 });
 
 test('CI artifacts are restricted to ten synthetic PNGs with one-day retention', async () => {
