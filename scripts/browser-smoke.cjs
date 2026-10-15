@@ -22,13 +22,15 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     if (!target) {
       const publicRoot = path.join(root, 'public');
       const types = {'.html':'text/html', '.mjs':'text/javascript', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml', '.ttf':'font/ttf', '.otf':'font/otf'};
+      const policy = JSON.parse(await fs.readFile(path.join(root, 'vercel.json'), 'utf8'));
+      const documentHeaders = Object.fromEntries((policy.headers?.[0]?.headers || []).map(item => [item.key, item.value]));
       server = http.createServer(async (req, res) => {
         try {
           const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
           let filename = path.resolve(publicRoot, '.' + pathname);
           if (filename !== publicRoot && !filename.startsWith(publicRoot + path.sep)) {res.writeHead(403).end(); return;}
           if ((await fs.stat(filename)).isDirectory()) filename = path.join(filename, 'index.html');
-          res.writeHead(200, {'Content-Type':types[path.extname(filename)] || 'application/octet-stream'});
+          res.writeHead(200, {'Content-Type':types[path.extname(filename)] || 'application/octet-stream', ...documentHeaders});
           res.end(await fs.readFile(filename));
         } catch {res.writeHead(404).end('Not found');}
       });
@@ -37,8 +39,15 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     }
     const origin = new URL(target).origin;
     assert(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(target).hostname), 'Only a loopback test server is permitted');
-    browser = await chromium.launch({headless:true});
+    browser = await chromium.launch({headless:true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {})});
     const context = await browser.newContext({viewport:{width:1440,height:1100}, acceptDownloads:true});
+    await context.addInitScript({path: path.join(root, 'scripts/vendor/axe.min.js')});
+    await context.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', event => {
+        window.__cspViolations.push(`${event.effectiveDirective} ${event.blockedURI}`);
+      });
+    });
     await context.route('**/*', route => {
       const url = new URL(route.request().url());
       if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) {external.push(url.href); return route.abort('blockedbyclient');}
@@ -46,6 +55,7 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     });
     context.on('page', page => {
       page.on('pageerror', error => errors.push(error.message));
+      page.on('console', message => {const text = message.text(); if (/Content Security Policy|Refused to/i.test(text)) errors.push(text);});
       page.on('response', response => {if(response.status() >= 400) responses.push(`${response.status()} ${response.url()}`);});
     });
     const page = await context.newPage();
@@ -147,7 +157,10 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     await page.locator('#evidence-clear').click();
     assert(await page.locator('#evidence-empty').isVisible()); assert(await page.locator('#evidence-loaded').isHidden());
     assert(await page.locator('#evidence-download').isDisabled());
-    const setupPage=await context.newPage();await setupPage.goto(target);await assertSetupFlow(setupPage);await setupPage.close();
+    const setupPage=await context.newPage();await setupPage.goto(target);await assertSetupFlow(setupPage);
+    const csp=[];
+    csp.push(...await setupPage.evaluate(()=>window.__cspViolations||[]));
+    await setupPage.close();
     // Simulate unavailable WebCrypto before initialization; fail closed with useful empty state.
     const unavailable = await context.newPage();
     await unavailable.addInitScript(() => Object.defineProperty(window,'crypto',{configurable:true,value:undefined}));
@@ -157,11 +170,36 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     assert(await unavailable.locator('#evidence-empty').isVisible());
     assert.equal(await unavailable.locator('#evidence-report-hash').textContent(),'');
     assert.match(await unavailable.locator('#evidence-import-status').textContent(),/WebCrypto/);
+    csp.push(...await unavailable.evaluate(()=>window.__cspViolations||[]));
     await unavailable.close();
+    const audit=await context.newPage();
+    await audit.goto(target);
+    await audit.waitForFunction(()=>document.getElementById('evidence-mode')?.textContent.includes('SYNTHETIC'));
+    const storefrontOrigin=(await fs.readFile(path.join(root,'web/storefront-origin.mjs'),'utf8')).match(/STOREFRONT_ORIGIN = '([^']+)'/)[1];
+    for (const key of ['setup','signals','evidence']) {
+      await audit.locator('#tab-'+key).click();
+      if (key==='signals') await audit.waitForFunction(()=>document.querySelector('#thermal-chart svg'));
+      const violations=await audit.evaluate(async()=>(await axe.run(document,{resultTypes:['violations']})).violations.map(item=>({id:item.id,impact:item.impact,count:item.nodes.length,sample:item.nodes.slice(0,4).map(node=>node.target.join(' '))})));
+      console.log(`axe ${key}: ${violations.length} rule${violations.length===1?'':'s'}`);
+      assert.deepEqual(violations,[],`axe violations on ${key}: ${JSON.stringify(violations)}`);
+    }
+    const hrefs=await audit.locator('[data-path]').evaluateAll(els=>els.map(el=>el.href));
+    assert(hrefs.length>=12&&hrefs.every(href=>href.startsWith(storefrontOrigin)),`storefront links must stay absolute to STOREFRONT_ORIGIN (${storefrontOrigin})`);
+    await audit.setViewportSize({width:375,height:800});
+    await audit.locator('#menu-toggle').click();
+    assert.equal(await audit.locator('#menu-toggle').getAttribute('aria-expanded'),'true');
+    assert.equal(await audit.locator('#mobile-nav').getAttribute('hidden'),null);
+    await audit.keyboard.press('Escape');
+    assert.equal(await audit.locator('#mobile-nav').getAttribute('hidden'),'');
+    assert(await audit.locator('#menu-toggle').evaluate(el=>el===document.activeElement),'Escape must return focus to Menu');
+    csp.push(...await page.evaluate(()=>window.__cspViolations||[]));
+    csp.push(...await audit.evaluate(()=>window.__cspViolations||[]));
+    await audit.close();
+    assert.deepEqual(csp,[],'CSP violations');
     assert.deepEqual(external,[], 'Unexpected external request attempts');
     assert.deepEqual(errors,[], 'Uncaught browser errors');
     assert.deepEqual(responses,[], 'Failed local resource requests');
-    console.log('PASS real Chromium: five fixtures match complete Node reports and source bytes; malformed/duplicate/BOM/UTF-8/oversize refusal; precision, gaps, duplicates, replay, keyboard, five widths, empty/error states; zero external requests. No deployment or hardware exercised.');
+    console.log('PASS real Chromium: five fixtures match complete Node reports and source bytes; malformed/duplicate/BOM/UTF-8/oversize refusal; precision, gaps, duplicates, replay, keyboard, five widths, empty/error states; axe clean on three tabs; no CSP violations; zero external requests. No deployment or hardware exercised.');
   } finally {
     await browser?.close();
     if (server) await new Promise(resolve => server.close(resolve));
