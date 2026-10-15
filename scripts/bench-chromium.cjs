@@ -30,6 +30,22 @@ function verifyReference(canonicalReport, adapterReport, expected, canonical) {
   assert.equal(canonicalReport, canonical(adapterReport), 'Complete canonical report bytes differ');
   assert.deepEqual(JSON.parse(canonicalReport), adapterReport, 'Complete Node/Chromium report differs');
 }
+class BrowserLaunchError extends Error {
+  constructor(cause, cases) {
+    super('Chromium could not launch; no benchmark cases ran.', {cause});
+    this.receipt = {schema: 'microgauge-chromium-stage-benchmark/1', status: 'NOT_RUN', phase: 'browser-launch', runtime: null,
+      sourceRevision: null, sourceDirty: null, options: {repeats: 20, warmups: 3, cases, hash: 'chromiumWebCrypto'}, cases: [],
+      error: {name: 'BrowserLaunchError', message: this.message}};
+  }
+}
+async function launchChromium(launch, cases) {
+  try {return await launch({channel: 'chrome', headless: true, chromiumSandbox: true, timeout: 30000});}
+  catch (cause) {throw new BrowserLaunchError(cause, cases);}
+}
+function runtimeMetadata(browser, userAgent, playwrightVersion, env = process.env) {
+  return {runtime: {name: 'Google Chrome', channel: 'chrome', sandboxRequested: true, version: browser.version(), userAgent},
+    runner: {imageOS: env.ImageOS ?? null, imageVersion: env.ImageVersion ?? null, playwrightVersion}};
+}
 async function browserCase({id}) {
   const {CASES, makeFixture, measureStages, webCryptoSHA256} = await import('/scripts/bench-stage-core.mjs');
   const {raw, ...fixture} = makeFixture(id), base = `/${fixture.envelope === 'shipping' ? 'shipping' : 'caplift'}/src/`;
@@ -52,13 +68,13 @@ async function benchmark() {
     server = http.createServer(routeHandler(routes)); server.requestTimeout = 15000; server.headersTimeout = 15000;
     await new Promise((resolve, reject) => {server.once('error', reject); server.listen(0, '127.0.0.1', resolve);});
     const origin = `http://127.0.0.1:${server.address().port}`;
-    browser = await require('playwright').chromium.launch({headless: true, chromiumSandbox: true, timeout: 30000});
+    browser = await launchChromium(options => require('playwright').chromium.launch(options), CASES.map(c => c.id));
     const context = await browser.newContext({serviceWorkers: 'block'});
     await context.route('**/*', route => {const request = route.request(); if (requestAllowed(request.url(), request.method(), origin, routes)) return route.continue(); blocked.push(request.url()); return route.abort('blockedbyclient');});
     const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + '/', {timeout: 15000});
     const userAgent = await page.evaluate(() => {if (!isSecureContext || !crypto.subtle) throw new Error('Secure-context WebCrypto required'); return navigator.userAgent;});
-    const output = {schema: 'microgauge-chromium-stage-benchmark/1', runtime: {name: 'Chromium', version: browser.version(), userAgent}, node: process.version, platform: process.platform, arch: process.arch,
+    const output = {schema: 'microgauge-chromium-stage-benchmark/1', ...runtimeMetadata(browser, userAgent, require('playwright/package.json').version), node: process.version, platform: process.platform, arch: process.arch,
       sourceRevision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: ROOT, encoding: 'utf8'}).trim(), sourceDirty: execFileSync('git', ['status', '--porcelain'], {cwd: ROOT, encoding: 'utf8'}).trim().length > 0,
       provenance: copy.provenance, options: {repeats: 20, warmups: 3, cases: CASES.map(c => c.id), hash: 'chromiumWebCrypto'},
       timing: 'Sequential browser performance.now wall milliseconds; nearest-rank p50/p95; no forced GC.',
@@ -82,5 +98,12 @@ async function benchmark() {
     try {await browser?.close();} finally {try {if (server) {server.closeAllConnections(); await new Promise(resolve => server.close(resolve));}} finally {await rm(copy.directory, {recursive: true, force: true});}}
   }
 }
-module.exports = {createRoutes, requestAllowed, routeHandler, verifyReference, browserCase, benchmark};
-if (require.main === module) benchmark().then(output => process.stdout.write(JSON.stringify(output, null, 2) + '\n')).catch(error => {console.error(error); process.exitCode = 1;});
+async function runCLI(run = benchmark) {
+  try {process.stdout.write(JSON.stringify(await run(), null, 2) + '\n');}
+  catch (error) {
+    if (error instanceof BrowserLaunchError) process.stdout.write(JSON.stringify(error.receipt, null, 2) + '\n');
+    console.error(error instanceof BrowserLaunchError ? error.cause : error); process.exitCode = 1;
+  }
+}
+module.exports = {createRoutes, requestAllowed, routeHandler, verifyReference, browserCase, benchmark, launchChromium, runtimeMetadata, runCLI};
+if (require.main === module) runCLI();

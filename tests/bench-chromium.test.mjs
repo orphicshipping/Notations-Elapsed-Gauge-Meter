@@ -1,11 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {spawnSync} from 'node:child_process';
 import {readFile, rm} from 'node:fs/promises';
 import {prepareCaplift} from '../scripts/bench-stages.mjs';
 import {canonicalJSON} from '../src/canonical-json.mjs';
 const require = createRequire(import.meta.url);
-const {createRoutes, requestAllowed, routeHandler, verifyReference} = require('../scripts/bench-chromium.cjs');
+const {createRoutes, requestAllowed, routeHandler, verifyReference, launchChromium, runtimeMetadata} = require('../scripts/bench-chromium.cjs');
+const intendedCases = ['P2a-v1', 'P2a-v2', 'P2b-21000-v1', 'P2b-21000-v2', 'P2b-210000-v1', 'P2b-210000-v2'];
+const runCLI = body => spawnSync(process.execPath, ['-e', `const {runCLI, launchChromium} = require(${JSON.stringify(require.resolve('../scripts/bench-chromium.cjs'))}); ${body}`], {encoding: 'utf8'});
+
+test('launch wrapper requires installed Chrome channel, sandbox, headless mode and bounded timeout', async () => {
+  let received;
+  const marker = {};
+  assert.equal(await launchChromium(async options => {received = options; return marker;}, intendedCases), marker);
+  assert.deepEqual(received, {channel: 'chrome', headless: true, chromiumSandbox: true, timeout: 30000});
+});
+
+test('successful runtime metadata records actual versions and nullable runner image identity', () => {
+  const browser = {version: () => 'actual-browser-version'};
+  assert.deepEqual(runtimeMetadata(browser, 'actual-user-agent', 'actual-playwright-version', {ImageOS: 'ubuntu24', ImageVersion: 'actual-image-version'}), {
+    runtime: {name: 'Google Chrome', channel: 'chrome', sandboxRequested: true, version: 'actual-browser-version', userAgent: 'actual-user-agent'},
+    runner: {imageOS: 'ubuntu24', imageVersion: 'actual-image-version', playwrightVersion: 'actual-playwright-version'}});
+  assert.deepEqual(runtimeMetadata(browser, 'actual-user-agent', 'actual-playwright-version', {}).runner,
+    {imageOS: null, imageVersion: null, playwrightVersion: 'actual-playwright-version'});
+});
+
+test('CLI emits exact safe NOT_RUN JSON and exits nonzero when injected browser launch fails', () => {
+  const child = runCLI(`runCLI(() => launchChromium(async () => {throw new Error('synthetic launch diagnostic\\nprivate args ' + 'x'.repeat(2000));}, ${JSON.stringify(intendedCases)}));`);
+  const expected = {schema: 'microgauge-chromium-stage-benchmark/1', status: 'NOT_RUN', phase: 'browser-launch', runtime: null,
+    sourceRevision: null, sourceDirty: null, options: {repeats: 20, warmups: 3, cases: intendedCases, hash: 'chromiumWebCrypto'}, cases: [],
+    error: {name: 'BrowserLaunchError', message: 'Chromium could not launch; no benchmark cases ran.'}};
+  assert.equal(child.error, undefined); assert.equal(child.status, 1);
+  assert.equal(child.stdout, JSON.stringify(expected, null, 2) + '\n');
+  assert.match(child.stderr, /synthetic launch diagnostic/);
+  assert.doesNotMatch(child.stdout, /private args|stages|p50Ms|userAgent|timing/);
+});
+
+test('CLI preserves successful output and never labels an unrelated failure NOT_RUN', () => {
+  const output = {schema: 'existing-success-receipt', cases: [{id: 'measured', paths: {chromiumWebCrypto: {stages: {}}}}]};
+  const success = runCLI(`runCLI(async () => (${JSON.stringify(output)}));`);
+  assert.equal(success.status, 0); assert.equal(success.stderr, '');
+  assert.equal(success.stdout, JSON.stringify(output, null, 2) + '\n');
+  const failed = runCLI(`runCLI(async () => {throw Object.assign(new Error('after measurements'), {receipt: {status: 'NOT_RUN'}});});`);
+  assert.equal(failed.status, 1); assert.equal(failed.stdout, ''); assert.match(failed.stderr, /after measurements/);
+});
 
 test('browser routes expose only explicit neutral modules and benchmark-only cap copies', async () => {
   const copy = await prepareCaplift();
