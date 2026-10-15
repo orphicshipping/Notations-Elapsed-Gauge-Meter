@@ -39,9 +39,6 @@ jobs:
     needs: offline-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/microgauge-browser-binaries
-      NODE_PATH: ${{ runner.temp }}/microgauge-browser-qa/node_modules
     steps:
       - name: Check out proposed changes
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -55,8 +52,8 @@ jobs:
       - name: Install pinned browser-test tooling only
         run: |
           npm install --prefix "$RUNNER_TEMP/microgauge-browser-qa" --no-save --package-lock=false --ignore-scripts --omit=optional --no-audit --no-fund playwright@1.58.2
-          node "$RUNNER_TEMP/microgauge-browser-qa/node_modules/playwright/cli.js" install --with-deps chromium
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/microgauge-browser-binaries" node "$RUNNER_TEMP/microgauge-browser-qa/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Build and exercise only the loopback demo
         run: |
           npm run build
-          node scripts/browser-smoke.cjs
+          NODE_PATH="$RUNNER_TEMP/microgauge-browser-qa/node_modules" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/microgauge-browser-binaries" node scripts/browser-smoke.cjs
