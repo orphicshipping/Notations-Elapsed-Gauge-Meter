@@ -56,4 +56,23 @@ jobs:
       - name: Build and exercise only the loopback demo
         run: |
           npm run build
-          NODE_PATH="$RUNNER_TEMP/microgauge-browser-qa/node_modules" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/microgauge-browser-binaries" node scripts/browser-smoke.cjs
+          GAUGE_ARTIFACT_DIR="$RUNNER_TEMP/microgauge-screenshots" NODE_PATH="$RUNNER_TEMP/microgauge-browser-qa/node_modules" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/microgauge-browser-binaries" node scripts/browser-smoke.cjs
+      - name: Retain only synthetic review screenshots
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: synthetic-ui-screenshots
+          retention-days: 1
+          include-hidden-files: false
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-tabs-setup-375.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-tabs-signals-375.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-tabs-evidence-375.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-tabs-setup-1440.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-tabs-signals-1440.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-tabs-evidence-1440.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-layout-320.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-layout-375.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-layout-768.png
+            ${{ runner.temp }}/microgauge-screenshots/microgauge-layout-1440.png
