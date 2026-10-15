@@ -67,3 +67,12 @@ test('unrecognized output and symlinked source fail closed', async () => {
     await assert.rejects(buildStatic(root), /directory must not be a symlink/);
   } finally {await rm(root, {recursive: true, force: true});}
 });
+
+test('CI uses runtime shell paths rather than unavailable job-level runner context', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/scientific-backend.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /\$\{\{\s*runner\.temp/);
+  assert.match(workflow, /NODE_PATH="\$RUNNER_TEMP\/microgauge-browser-qa\/node_modules"/);
+  assert.match(workflow, /timeout-minutes: 10/);
+  assert.match(workflow, /runs-on: ubuntu-24\.04/);
+  assert.doesNotMatch(workflow, /self-hosted|upload-artifact|secrets\./);
+});
