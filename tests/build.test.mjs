@@ -68,11 +68,37 @@ test('unrecognized output and symlinked source fail closed', async () => {
   } finally {await rm(root, {recursive: true, force: true});}
 });
 
+test('principal panel modules are included in the static runtime allowlist',()=>{
+ assert(WEB_FILES.includes('panel-tabs.mjs'));assert(WEB_FILES.includes('panel-controller.mjs'));
+});
+
+test('offline setup runtime and immutable-profile module are included without service code',()=>{
+ assert(WEB_FILES.includes('setup-ui.mjs'));assert(WEB_FILES.includes('setup-controller.mjs'));assert(BROWSER_FILES.includes('setup-profile.mjs'));
+});
+
 test('CI uses runtime shell paths rather than unavailable job-level runner context', async () => {
   const workflow = await readFile(new URL('../.github/workflows/scientific-backend.yml', import.meta.url), 'utf8');
-  assert.doesNotMatch(workflow, /\$\{\{\s*runner\.temp/);
+  assert.doesNotMatch(workflow, /    env:\n/);
   assert.match(workflow, /NODE_PATH="\$RUNNER_TEMP\/microgauge-browser-qa\/node_modules"/);
   assert.match(workflow, /timeout-minutes: 10/);
   assert.match(workflow, /runs-on: ubuntu-24\.04/);
-  assert.doesNotMatch(workflow, /self-hosted|upload-artifact|secrets\./);
+  assert.doesNotMatch(workflow, /self-hosted|secrets\./);
+});
+
+test('candidate branch disables Vercel auto-deployment explicitly', async () => {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.deepEqual(config.git.deploymentEnabled, {'work/test-offline-gpu-setup': false});
+});
+
+test('CI artifacts are restricted to ten synthetic PNGs with one-day retention', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/scientific-backend.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
+  assert.equal((workflow.match(/actions\/upload-artifact@/g)||[]).length, 1);
+  assert.match(workflow, /retention-days: 1\n/);
+  assert.match(workflow, /include-hidden-files: false/);
+  assert.match(workflow, /GAUGE_ARTIFACT_DIR="\$RUNNER_TEMP\/microgauge-screenshots"/);
+  const paths = workflow.split('          path: |\n')[1].trim().split('\n').map(line=>line.trim());
+  const names = [375,1440].flatMap(width=>['setup','signals','evidence'].map(key=>`microgauge-tabs-${key}-${width}.png`))
+    .concat([320,375,768,1440].map(width=>`microgauge-layout-${width}.png`));
+  assert.deepEqual(paths, names.map(name=>'${{ runner.temp }}/microgauge-screenshots/'+name));
 });

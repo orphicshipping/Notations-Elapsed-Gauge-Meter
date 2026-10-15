@@ -44,7 +44,12 @@ async function assertLayout(page, {outputDir} = {}) {
         metadata:[...document.querySelectorAll('.evidence-grid dd,.evidence-method dd')].map(el=>({clientWidth:el.clientWidth,scrollWidth:el.scrollWidth})),
         hashLength:document.getElementById('evidence-input-hash').textContent.length};
     });
-    if(outputDir) await page.screenshot({path:path.join(outputDir,`microgauge-layout-${width}.png`),fullPage:true});
+    if(outputDir) {
+      // Normalize capture state after measurements; retain keyboard/focus assertions elsewhere.
+      await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo({top:0,behavior:'instant'});});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      await page.screenshot({path:path.join(outputDir,`microgauge-layout-${width}.png`),fullPage:true});
+    }
     assert(geometry.documentWidth<=width+1,`${width}px: document overflow ${geometry.documentWidth}`);
     assert.equal(geometry.hashLength,64,'Input hash must remain complete');
     for (const [name,count] of [['reading',6],['summary',5]]) {

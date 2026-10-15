@@ -21,5 +21,5 @@ test('public UI omits legacy owner context and keeps local-only CSP',async()=>{
  assert.match(html,/connect-src 'none'/);assert.match(html,/object-src 'none'/);
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);assert.equal(new Set(ids).size,ids.length,'IDs unique');
  assert.equal((html.match(/<main[ >]/g)||[]).length,1);assert.equal((html.match(/<\/main>/g)||[]).length,1);
- assert.match(html,/class="skip-link" href="#evidence"/);
+ assert.match(html,/class="skip-link" href="#tab-setup"/);
 });

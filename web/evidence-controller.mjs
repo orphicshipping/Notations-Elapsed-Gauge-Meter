@@ -60,6 +60,7 @@ export function initializeEvidenceUI(adapter, doc, clock) {
  function download(content,name){const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();clock.setTimeout(()=>URL.revokeObjectURL(url),1000);put('import-status','Downloaded locally. No data was transmitted.');}
  $('download').addEventListener('click',()=>{if(record&&!busy)download(record.raw,'microgauge-original-source.json');});
  $('report-download').addEventListener('click',()=>{if(report&&!busy)download(JSON.stringify(report,null,2),'microgauge-descriptive-report.json');});
+ clock.addEventListener('gaugepanelchange',event=>{if(event.detail.active!=='evidence')stop();});
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stop();});clock.addEventListener('pagehide',()=>{revision++;stop();if(busy){busy=false;put('import-status','Pending import cancelled when this page was left. Previous results are retained.');render();}});
  render();const ready=demo();return {ready,snapshot:()=>({hasRecord:!!record,busy,position,playing:!!timer,origin}),clear:()=>$('clear').click()};
 }
