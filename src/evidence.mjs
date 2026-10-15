@@ -6,6 +6,17 @@ const REQUIRED = PROCEDURE.requiredMetrics;
 const MAX_BYTES = 1024 * 1024;
 const NOTICE = 'Imported provider and freshness claims are unverified assertions. Offline checks do not qualify hardware or authorize action.';
 
+// Only validated, recursively frozen data records may skip repeated validation.
+const validatedImmutableSessions = new WeakSet();
+function immutableData(value) {
+  if (value === null || typeof value !== 'object') return true;
+  if (!Object.isFrozen(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== null && prototype !== (Array.isArray(value) ? Array.prototype : Object.prototype)) return false;
+  return Object.values(Object.getOwnPropertyDescriptors(value)).every(d =>
+    Object.hasOwn(d, 'value') && immutableData(d.value));
+}
+
 function check(condition, message) {
   if (!condition) throw new Error(`Invalid evidence: ${message}`);
 }
@@ -23,7 +34,7 @@ function timestamp(value, label) {
   check(Number.isFinite(ms) && new Date(ms).toISOString() === canonical, `${label} is not a valid date`);
   return ms;
 }
-function validate(session) {
+export function validateEvidence(session) {
   object(session, ['schema', 'sessionId', 'mode', 'provider', 'requiredMetrics', 'frames'], 'session');
   check(session.schema === SCHEMA, `schema must be ${SCHEMA}`);
   string(session.sessionId, 'sessionId');
@@ -58,50 +69,51 @@ function validate(session) {
       if (reading.sensorEvidenceId !== null) string(reading.sensorEvidenceId, `${name}.sensorEvidenceId`);
     });
   });
+  if (immutableData(session)) validatedImmutableSessions.add(session);
   return session;
 }
 
-// Run only after JSON.parse establishes valid syntax. Scan the original tokens
-// so duplicate object members cannot disappear through last-member-wins parsing.
-// Decode names to catch equivalent spellings such as "value" and "val\u0075e".
-function rejectDuplicateMembers(text) {
+function documentCheck(condition, message) {
+  if (!condition) throw new TypeError(`Invalid scientific evidence: ${message}`);
+}
+/** Detect duplicate decoded keys and bound nesting before JSON.parse loses evidence. */
+export function parseDocument(raw) {
+  documentCheck(typeof raw === 'string' && raw.length <= MAX_BYTES && new TextEncoder().encode(raw).byteLength <= MAX_BYTES, 'JSON text must be at most 1 MiB');
   const scopes = [];
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (char === '{') scopes.push(new Set());
-    else if (char === '[') scopes.push(null);
-    else if (char === '}' || char === ']') scopes.pop();
-    else if (char === '"') {
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (c === '{' || c === '[') {scopes.push(c === '{' ? new Set() : null); documentCheck(scopes.length <= 16, 'nesting limit exceeded');}
+    else if (c === '}' || c === ']') scopes.pop();
+    else if (c === '"') {
       const start = i;
-      for (i++; i < text.length; i++) {
-        if (text[i] === '\\') i++;
-        else if (text[i] === '"') break;
-      }
+      for (i++; i < raw.length; i++) {if (raw[i] === '\\') i++; else if (raw[i] === '"') break;}
       let next = i + 1;
-      while (/\s/.test(text[next] ?? '') && next < text.length) next++;
-      if (text[next] === ':') {
-        const key = JSON.parse(text.slice(start, i + 1));
-        const names = scopes[scopes.length - 1];
-        check(!names.has(key), 'duplicate object member');
+      while (next < raw.length && /\s/.test(raw[next])) next++;
+      if (raw[next] === ':') {
+        const key = JSON.parse(raw.slice(start, i + 1));
+        const names = scopes.at(-1);
+        documentCheck(names instanceof Set && !names.has(key), 'duplicate object member or malformed object');
         names.add(key);
       }
     }
   }
+  return JSON.parse(raw);
 }
-
-/** Parse bounded JSON, preserving every frame, duplicate reading, identity and gap. */
+/** Parse bounded JSON through the same duplicate/depth guard as scientific envelopes. */
 export function parseEvidence(text) {
   check(typeof text === 'string', 'input must be JSON text');
   check(text.length <= MAX_BYTES && new TextEncoder().encode(text).byteLength <= MAX_BYTES, 'input exceeds 1 MiB');
   let session;
-  try { session = JSON.parse(text); } catch { throw new Error('Invalid evidence: malformed JSON'); }
-  rejectDuplicateMembers(text);
-  return validate(session);
+  try { session = parseDocument(text); } catch (error) {
+    if (error instanceof SyntaxError) throw new Error('Invalid evidence: malformed JSON');
+    throw error;
+  }
+  return validateEvidence(session);
 }
 
 /** Check a single historical bracket; never infer freshness from polling or change. */
 export function evaluateFrame(session, index) {
-  validate(session);
+  if (!validatedImmutableSessions.has(session)) validateEvidence(session);
   check(Number.isInteger(index) && index >= 0 && index < session.frames.length, 'frame index out of range');
   const frame = session.frames[index];
   const reasons = [];
@@ -141,5 +153,5 @@ export function demoEvidence() {
   const frames = [frame(0), frame(2), {...frame(4), readings: [], gapReason: 'Synthetic missing collection bracket'}, frame(6, [80, 54]), frame(8)];
   frames[4].readings[0].sensorTimestamp = null;
   frames[4].readings[0].sensorEvidenceId = null;
-  return validate({schema: SCHEMA, sessionId: 'synthetic-offline-demo', mode: 'demo', provider: {id: 'synthetic-provider', status: 'qualified', evidenceIds: ['synthetic-provider-assertion']}, requiredMetrics: [...REQUIRED], frames});
+  return validateEvidence({schema: SCHEMA, sessionId: 'synthetic-offline-demo', mode: 'demo', provider: {id: 'synthetic-provider', status: 'qualified', evidenceIds: ['synthetic-provider-assertion']}, requiredMetrics: [...REQUIRED], frames});
 }
