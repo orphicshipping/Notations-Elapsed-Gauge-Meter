@@ -93,11 +93,11 @@ test('candidate branch disables Vercel auto-deployment explicitly', async () => 
 test('CI artifacts are restricted to ten synthetic PNGs with one-day retention', async () => {
   const workflow = await readFile(new URL('../.github/workflows/scientific-backend.yml', import.meta.url), 'utf8');
   assert.match(workflow, /actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
-  assert.equal((workflow.match(/actions\/upload-artifact@/g)||[]).length, 1);
+  assert.equal((workflow.match(/actions\/upload-artifact@/g)||[]).length, 2);
   assert.match(workflow, /retention-days: 1\n/);
   assert.match(workflow, /include-hidden-files: false/);
   assert.match(workflow, /GAUGE_ARTIFACT_DIR="\$RUNNER_TEMP\/microgauge-screenshots"/);
-  const paths = workflow.split('          path: |\n')[1].trim().split('\n').map(line=>line.trim());
+  const paths = workflow.split('          name: synthetic-ui-screenshots\n')[1].split('          path: |\n')[1].trim().split('\n').map(line=>line.trim());
   const names = [375,1440].flatMap(width=>['setup','signals','evidence'].map(key=>`microgauge-tabs-${key}-${width}.png`))
     .concat([320,375,768,1440].map(width=>`microgauge-layout-${width}.png`));
   assert.deepEqual(paths, names.map(name=>'${{ runner.temp }}/microgauge-screenshots/'+name));
@@ -115,4 +115,19 @@ test('static build writes an exact source revision and honest unknown fallback',
   await buildStatic(root,{revision:'<script>',dirty:false});
   assert.equal(await readFile(join(root,'public/web/index.html'),'utf8'),marker);
  } finally {await rm(root,{recursive:true,force:true});}
+});
+
+ test('P2 Chromium reuses bounded read-only CI and exports only its synthetic receipt', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/scientific-backend.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /pull_request:\n    branches: \[main\]/);
+  assert.doesNotMatch(workflow, /workflow_dispatch|pull_request_target|contents: write|secrets\./);
+  assert.equal((workflow.match(/timeout-minutes: 10/g)||[]).length, 1);
+  assert.equal((workflow.match(/playwright@1\.58\.2/g)||[]).length, 1);
+  assert.match(workflow, /node scripts\/bench-chromium\.cjs > "\$RUNNER_TEMP\/p2-chromium\.json"/);
+  const artifact = workflow.split('      - name: Retain synthetic benchmark receipt\n')[1].split('      - name: Retain only synthetic review screenshots')[0];
+  assert.match(artifact, /actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
+  assert.match(artifact, /retention-days: 1\n/);
+  assert.match(artifact, /include-hidden-files: false\n/);
+  assert.match(artifact, /path: \$\{\{ runner.temp \}\}\/p2-chromium\.json\n/);
+  assert.doesNotMatch(artifact, /\*|secrets\.|trace|source/);
 });
