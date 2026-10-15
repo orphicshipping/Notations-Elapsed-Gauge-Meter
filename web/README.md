@@ -19,3 +19,9 @@ The independent chart console below is always synthetic. Its existing renderer, 
 The repository browser smoke suite is an optional real-browser check requiring Playwright and Chromium in an approved environment. Set `GAUGE_URL` to the built `/web/` page. It checks scenarios, refusal/import/error states, exports, keyboard range navigation, 320/768/1024/1440 px overflow, chart presence and unwanted network/page errors. It has not been run in this development environment: an earlier Chromium launch failed at OS local socket permission. Pure DOM harness tests do not establish visual or browser accessibility conformance.
 
 The UI renders all imported data with text nodes. Actual browser/visual verification remains a separate acceptance gate.
+
+## Table alignment revision
+
+Tables use semantic six-column readings and five-column summary layouts, a shared 320 px identity column, right-aligned exact numeric values, and matching outer gutters. Metadata rows use an explicit label/value grid. Panels intentionally stack at 960 px; narrower tables keep local horizontal scrolling rather than squeezing or rounding values.
+
+`web/tests/layout-contract.test.mjs` checks the structural CSS/markup contract; controller tests check header/data semantic mapping. `web/tests/layout-browser.cjs` exports `assertLayout(page, {outputDir})` for a separately authorized browser run. It checks actual cell geometry, long identities, numeric clipping and responsive behavior and can save screenshots. No visual or actual-browser pass is claimed until that helper is run.
