@@ -40,7 +40,8 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     }
     const origin = new URL(target).origin;
     assert(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(target).hostname), 'Only a loopback test server is permitted');
-    browser = await chromium.launch({headless:true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {})});
+    browser = await chromium.launch({channel:'chrome', headless:true, chromiumSandbox:true, timeout:30000});
+    console.log(JSON.stringify({browser:browser.version(), channel:'chrome', sandboxRequested:true}));
     const context = await browser.newContext({viewport:{width:1440,height:1100}, acceptDownloads:true});
     await context.addInitScript({path: path.join(root, 'scripts/vendor/axe.min.js')});
     await context.addInitScript(() => {
