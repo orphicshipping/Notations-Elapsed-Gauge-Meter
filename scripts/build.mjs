@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {join, dirname, resolve} from 'node:path';
 
 export const WEB_FILES = Object.freeze([
-  'index.html', 'style.css', 'app.js', 'model.js', 'boot.mjs', 'renderer.mjs',
+  'index.html', 'tokens.css', 'style.css', 'chrome.mjs', 'storefront-origin.mjs', 'app.js', 'model.js', 'boot.mjs', 'renderer.mjs',
   'geometry.mjs', 'fallback.mjs', 'evidence-ui.mjs', 'evidence-controller.mjs', 'panel-tabs.mjs', 'panel-controller.mjs', 'setup-ui.mjs', 'setup-controller.mjs', 'favicon.svg',
   'fonts/title.otf', 'fonts/controls.otf', 'fonts/LICENSE.txt', 'fonts/pixel-7x5_thin.ttf',
   'fonts/pixel-11x5_thin.ttf', 'fonts/pixel-13x7_semibold.ttf', 'fonts/PIXELFONTS-LICENSE.txt',
@@ -55,8 +55,18 @@ export async function buildStatic(root) {
   return {directory: out, files: mappings.map(([, target]) => target).concat('index.html', '.microgauge-build')};
 }
 
+async function assertStorefrontPartials(root) {
+  const html = await readFile(join(root, 'web/index.html'), 'utf8');
+  for (const name of ['partials/header.html', 'partials/footer.html']) {
+    const partial = (await readFile(join(root, 'web', name), 'utf8')).trim();
+    if (!html.includes(partial)) throw new Error(`index.html is missing inlined ${name}`);
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  try {const result = await buildStatic(root); console.log(`Built ${result.files.length} allowlisted static files in public/; no install or network.`);}
+  try {
+    await assertStorefrontPartials(root);
+    const result = await buildStatic(root); console.log(`Built ${result.files.length} allowlisted static files in public/; no install or network.`);}
   catch (error) {console.error(`Static build refused: ${error.message}`); process.exitCode = 1;}
 }

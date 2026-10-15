@@ -19,7 +19,7 @@ test('table colgroups and header semantics define exact six/five-column contract
 });
 test('layout CSS encodes shared gutters, fixed column layout and intentional responsive stacking',async()=>{
  const css=await read('style.css'),contract=css.slice(css.indexOf('/* Alignment contract:'));
- assert.match(contract,/--evidence-gutter:20px/);assert.match(contract,/--evidence-cell-padding:16px/);
+ assert.match(contract,/--evidence-gutter:24px/);assert.match(contract,/--evidence-cell-padding:16px/);
  assert.match(contract,/table-layout:fixed/);assert.match(contract,/\.cell-number\{text-align:right;font-variant-numeric:tabular-nums/);
  assert.match(contract,/\.evidence-readings-table \.col-identity\{width:320px\}/);
  assert.match(contract,/\.evidence-series-table \.col-identity\{width:320px\}/);
