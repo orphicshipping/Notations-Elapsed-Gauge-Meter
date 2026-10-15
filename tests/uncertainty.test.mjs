@@ -57,6 +57,25 @@ test('frame decisions on demo evidence with supplied uncertainty', () => {
   assert.equal(r.frames[0].decision, 'PASS');
   assert.ok(Object.isFrozen(r) && Object.isFrozen(r.frames[0].readings[0]));
 });
+test('AT34: failed reading at 95 with a qualified provider refuses before conformance', () => {
+  const doc = v2(() => sup(0));
+  doc.evidence.frames = [doc.evidence.frames[0]];
+  doc.uncertainty = [doc.uncertainty[0]];
+  assert.equal(doc.evidence.provider.status, 'qualified');
+  const reading = doc.evidence.frames[0].readings[0];
+  reading.value = 95;
+  // The valid control must FAIL, so refusal cannot come from the provider or another gate.
+  const control = analyzeV2(JSON.stringify(doc));
+  assert.equal(control.frames[0].decision, 'FAIL');
+  assert.equal(control.frames[0].readings[0].decision, 'FAIL');
+  reading.status = 'failed';
+  const report = analyzeV2(JSON.stringify(doc));
+  assert.equal(report.frames[0].decision, 'REFUSED');
+  assert.equal(report.frames[0].readings[0].decision, null);
+  assert.equal(report.frames[0].readings[0].eligible, false);
+  assert.deepEqual(report.frames[0].readings[0].eligibilityReasons, ['READING_NOT_VALID']);
+  assert.deepEqual(report.counts, {PASS: 0, FAIL: 0, INDETERMINATE: 0, REFUSED: 1});
+});
 test('property: decisions are monotone, symmetric-safe and consistent (seeded)', () => {
   const rand = rng(20261014);
   for (let i = 0; i < 5000; i++) {
