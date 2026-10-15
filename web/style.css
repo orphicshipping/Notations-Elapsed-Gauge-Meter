@@ -172,3 +172,6 @@ input[type=range]{min-height:44px;accent-color:var(--accent)}
 [data-path][aria-disabled="true"]{opacity:.65;cursor:not-allowed;text-decoration:none}
 .hdr .logo{flex-direction:column;align-items:flex-start;justify-content:center}
 .storefront-status{font-family:var(--font-text);font-size:11px;line-height:1.4;letter-spacing:0;text-transform:none}
+
+.project-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;overflow-wrap:anywhere}
+.project-links [data-build-source]{min-width:0;max-width:100%;overflow-wrap:anywhere}
