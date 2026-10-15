@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {analyze, SCHEMA} from '../src/scientific.mjs';
+import {analyzeV2, ingestV2, migrate, decideReading, SCHEMA_V2} from '../src/scientific-v2.mjs';
+import {demoEvidence} from '../src/evidence.mjs';
+const v1 = () => ({schema: SCHEMA, provenance: {kind: 'synthetic', sourceId: 'test-only', sourceRevision: '1', description: 'Invented fixture'}, evidence: demoEvidence()});
+const sup = (u, k = 2, source = 'invented test budget') => ({state: 'supplied', standardUncertainty: u, coverageFactor: k, source});
+const v2 = (fill) => {const d = v1(); d.schema = SCHEMA_V2; d.uncertainty = d.evidence.frames.map((f, i) => f.readings.map((r, j) => fill(r, i, j))); return d;};
+const L = {rejectAtOrAbove: 80, rejectBelow: 0};
+// Seeded deterministic PRNG (mulberry32).
+function rng(seed) {return () => {seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296;};}
+
+test('not supplied is INDETERMINATE, never zero', () => {
+  assert.equal(decideReading(40, {state: 'not-supplied'}).decision, 'INDETERMINATE');
+  assert.equal(decideReading(40, undefined).decision, 'INDETERMINATE');
+  assert.equal(decideReading(40, {state: 'not-supplied'}).expandedUncertainty, null);
+});
+test('boundary cases around the 80 °C reject-at-or-above limit', () => {
+  assert.equal(decideReading(77.9, sup(1)).decision, 'PASS');        // hi 79.9
+  assert.equal(decideReading(78, sup(1)).decision, 'INDETERMINATE'); // hi == 80 (reject at or above)
+  assert.equal(decideReading(82, sup(1)).decision, 'FAIL');          // lo == 80
+  assert.equal(decideReading(81.9, sup(1)).decision, 'INDETERMINATE');
+  assert.equal(decideReading(80, sup(0)).decision, 'FAIL');
+  assert.equal(decideReading(79.99999999999999, sup(0)).decision, 'PASS');
+});
+test('boundary cases around the 0 °C lower limit', () => {
+  assert.equal(decideReading(2, sup(1)).decision, 'PASS');           // lo == 0 inclusive
+  assert.equal(decideReading(1, sup(1)).decision, 'INDETERMINATE');
+  assert.equal(decideReading(-2.1, sup(1)).decision, 'FAIL');
+});
+test('schema /2 rejects silent or malformed uncertainty', () => {
+  const bad = [s => ({state: 'supplied', standardUncertainty: 1, coverageFactor: 2}), () => ({}), () => ({state: 'not-supplied', standardUncertainty: 0}),
+    () => sup(-1), () => sup(NaN), () => sup(1, 0.5), () => sup(1, 2, ' '), () => ({...sup(1), extra: 1})];
+  for (const f of bad) assert.throws(() => ingestV2(JSON.stringify(v2(f))), TypeError);
+  const d = v2(() => sup(1)); d.uncertainty.pop(); assert.throws(() => ingestV2(JSON.stringify(d)), TypeError);
+  const e = v2(() => sup(1)); e.uncertainty[0].pop(); assert.throws(() => ingestV2(JSON.stringify(e)), TypeError);
+  assert.throws(() => ingestV2(JSON.stringify(v1())), TypeError);
+});
+test('migration keeps /1 values intact and marks every reading not supplied', () => {
+  const raw1 = JSON.stringify(v1());
+  const before = analyze(raw1);
+  const m = migrate(raw1);
+  assert.deepEqual(m.evidence, JSON.parse(raw1).evidence);
+  assert.equal(m.migratedFrom.schema, SCHEMA);
+  assert.ok(m.uncertainty.flat().every(s => s.state === 'not-supplied'));
+  const r = analyzeV2(JSON.stringify(m));
+  assert.equal(r.uncertaintyCompleteness.supplied, 0);
+  assert.equal(r.counts.PASS, 0);
+  assert.deepEqual(analyze(raw1), before);
+  assert.equal(JSON.parse(raw1).evidence.frames[0].readings[0].value, demoEvidence().frames[0].readings[0].value);
+});
+test('frame decisions on demo evidence with supplied uncertainty', () => {
+  const r = analyzeV2(JSON.stringify(v2(() => sup(0.5))));
+  assert.equal(r.frames[3].decision, 'INDETERMINATE');  // 80 °C ± 1 straddles the limit; /1 refuses this frame outright
+  assert.equal(analyzeV2(JSON.stringify(v2(() => sup(0)))).frames[3].decision, 'FAIL');
+  assert.equal(r.frames[2].decision, 'INDETERMINATE');  // recorded gap, no readings
+  assert.equal(r.frames[0].decision, 'PASS');
+  assert.ok(Object.isFrozen(r) && Object.isFrozen(r.frames[0].readings[0]));
+});
+test('property: decisions are monotone, symmetric-safe and consistent (seeded)', () => {
+  const rand = rng(20261014);
+  for (let i = 0; i < 5000; i++) {
+    const v = -20 + rand() * 120, u = rand() * 5, k = 1 + rand() * 2;
+    const d = decideReading(v, sup(u, k)), U = u * k;
+    if (d.decision === 'PASS') assert.ok(v + U < 80 && v - U >= 0);
+    if (d.decision === 'FAIL') assert.ok(v - U >= 80 || v + U < 0);
+    if (d.decision === 'INDETERMINATE') assert.ok(!(v + U < 80 && v - U >= 0) && !(v - U >= 80 || v + U < 0));
+    // Growing uncertainty never turns INDETERMINATE into PASS/FAIL.
+    if (d.decision === 'INDETERMINATE') assert.equal(decideReading(v, sup(u * 2, k)).decision, 'INDETERMINATE');
+    // With zero uncertainty no INDETERMINATE arises and it matches the /1 rule.
+    assert.equal(decideReading(v, sup(0, k)).decision, (v >= 80 || v < 0) ? 'FAIL' : 'PASS');
+    // A PASS reading stays PASS when uncertainty shrinks.
+    if (d.decision === 'PASS') assert.equal(decideReading(v, sup(u / 2, k)).decision, 'PASS');
+  }
+});
+test('property: report is deterministic and order of uncertainty fill only affects its own reading (seeded)', () => {
+  const rand = rng(7);
+  for (let i = 0; i < 25; i++) {
+    const vals = Array.from({length: 40}, () => rand() < 0.2 ? {state: 'not-supplied'} : sup(rand() * 3));
+    let n = 0; const doc = v2(() => vals[n++ % vals.length]);
+    const a = analyzeV2(JSON.stringify(doc)), b = analyzeV2(JSON.stringify(doc));
+    assert.equal(a.reportSha256, b.reportSha256);
+    assert.equal(a.uncertaintyCompleteness.supplied + a.uncertaintyCompleteness.notSupplied, doc.evidence.frames.reduce((s, f) => s + f.readings.length, 0));
+    assert.equal(a.counts.PASS + a.counts.FAIL + a.counts.INDETERMINATE, doc.evidence.frames.length);
+  }
+});

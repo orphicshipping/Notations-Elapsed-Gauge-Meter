@@ -21,7 +21,7 @@ export function freeze(value) {
   return value;
 }
 /** Detect duplicate decoded keys and bound nesting before JSON.parse loses evidence. */
-function parseDocument(raw) {
+export function parseDocument(raw) {
   check(typeof raw === 'string' && raw.length <= MAX_BYTES && new TextEncoder().encode(raw).byteLength <= MAX_BYTES, 'JSON text must be at most 1 MiB');
   const scopes = [];
   for (let i = 0; i < raw.length; i++) {
