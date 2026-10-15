@@ -29,7 +29,7 @@ Related work
 
 Repository status
 
-The public README is still title-only. Two publication attempts returned cancellation; readback confirmed no change. A fuller draft exists in the prior workspace, but do not assume this window can access it. Inspect the current repository before editing.
+The repository contains an offline scientific backend, synthetic Gauge, GPU Setup and Evidence workbench, with local regression tests and pull-request Chromium validation. Live hardware collection and qualification are unavailable.
 
 ## Offline scientific backend
 
@@ -61,3 +61,11 @@ Vercel configuration builds `public/` without installing application dependencie
 A feature-branch push may cause a preview through an existing repository connection;
 this repository does not change deployment protection, custom domains or production
 promotion settings. A hosting READY state is not a scientific validation result.
+
+## Source and validation records
+
+The built footer exposes the project source revision and packaged project/font/Three.js licences independently of unavailable storefront navigation. Local modified builds identify their base revision and disclose local modifications. If no readable Git revision and worktree status are available, the footer says so. A revision link is not a release tag and does not fulfil the EXT §5 tagged-release source-link gate; that gate remains open until an authorized release tag exists.
+
+[CI run 38701038900](https://github.com/notationsystems/Notations-MicroGauge-Demo/actions/runs/38701038900) passed offline and Chromium checks for `ff461bfff0236807a2436e7049e3338a0fccd7d0`, whose tree matches merged `7d85772a9f7013cea286807145d9cc111f983c2c`. This is historical evidence, not a test result for subsequent edits. CI retains ten allowlisted synthetic PNG screenshots for one day; no private inputs or browser traces are uploaded.
+
+Documentation gap: `src/uncertainty-core.mjs` refers to `PRIORITY1.md`, which is absent from this repository. No verified equivalent has been identified; the reference remains unresolved.

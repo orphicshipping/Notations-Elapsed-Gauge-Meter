@@ -1,5 +1,6 @@
 /** Dependency-free, allowlisted static build. Never packages imported evidence. */
 import {mkdir, copyFile, rm, lstat, readFile, writeFile, mkdtemp, rename} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join, dirname, resolve} from 'node:path';
 
@@ -15,11 +16,28 @@ export const BROWSER_FILES = Object.freeze(['browser.mjs', 'scientific-core.mjs'
 const MARKER = 'microgauge-generated-static-output/1\n';
 const ROOT_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'"><meta http-equiv="refresh" content="0; url=./web/"><title>MicroGauge offline evidence demo</title></head><body><p><a href="./web/">Open the MicroGauge offline evidence demo</a></p><p>Synthetic examples. Local file analysis. No hardware access.</p></body></html>\n';
 
+export function renderSourceLink({revision = null, dirty = false} = {}) {
+  if (typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision))
+    return '<span data-build-source>Source revision unavailable</span>';
+  const label = dirty ? 'Base source revision (local modifications)' : 'Source revision';
+  return `<a data-build-source href="https://github.com/notationsystems/Notations-MicroGauge-Demo/tree/${revision}">${label}: ${revision}</a>`;
+}
+export function sourceIdentity(root, run = execFileSync) {
+  try {
+    const revision = run('git', ['rev-parse', 'HEAD'], {cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+    const dirty = Boolean(run('git', ['status','--porcelain','--untracked-files=normal'], {cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim());
+    return {revision,dirty};
+  } catch {
+    // Without a readable Git revision AND status, do not imply exact source identity.
+    return {revision:null,dirty:false};
+  }
+}
+
 async function regularFile(path) {
   const info = await lstat(path);
   if (!info.isFile() || info.isSymbolicLink()) throw new Error(`Build source must be a regular file: ${path}`);
 }
-export async function buildStatic(root) {
+export async function buildStatic(root, identity = {}) {
   root = resolve(root);
   const out = join(root, 'public');
   let existing = false;
@@ -47,6 +65,9 @@ export async function buildStatic(root) {
       await mkdir(dirname(join(staging, target)), {recursive: true});
       await copyFile(path, join(staging, target));
     }
+    const pagePath = join(staging, 'web/index.html');
+    const page = await readFile(pagePath, 'utf8');
+    await writeFile(pagePath, page.replace('<span data-build-source>Source revision unavailable</span>', renderSourceLink(identity)));
     await writeFile(join(staging, 'index.html'), ROOT_PAGE);
     await writeFile(join(staging, '.microgauge-build'), MARKER);
     if (existing) await rm(out, {recursive: true});
@@ -67,6 +88,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
   try {
     await assertStorefrontPartials(root);
-    const result = await buildStatic(root); console.log(`Built ${result.files.length} allowlisted static files in public/; no install or network.`);}
+    const result = await buildStatic(root, sourceIdentity(root)); console.log(`Built ${result.files.length} allowlisted static files in public/; no install or network.`);}
   catch (error) {console.error(`Static build refused: ${error.message}`); process.exitCode = 1;}
 }

@@ -1,6 +1,7 @@
 // Real Chromium integration checks. Execute only in the approved CI environment.
 // Based on the frontend's browser-check.cjs, extended independently for backtesting.
-// Uses synthetic evidence only; no deployment, external requests, secrets or artifacts.
+// Uses synthetic evidence only; no deployment, external requests or secrets.
+// Approved CI may retain ten allowlisted synthetic PNG screenshots for one day.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');

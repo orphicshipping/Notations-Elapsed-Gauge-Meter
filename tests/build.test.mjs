@@ -102,3 +102,17 @@ test('CI artifacts are restricted to ten synthetic PNGs with one-day retention',
     .concat([320,375,768,1440].map(width=>`microgauge-layout-${width}.png`));
   assert.deepEqual(paths, names.map(name=>'${{ runner.temp }}/microgauge-screenshots/'+name));
 });
+
+test('static build writes an exact source revision and honest unknown fallback', async () => {
+ const root=await source();
+ try {
+  const marker='<span data-build-source>Source revision unavailable</span>';
+  await writeFile(join(root,'web/index.html'),marker);
+  const revision='7d85772a9f7013cea286807145d9cc111f983c2c';
+  await buildStatic(root,{revision,dirty:true});
+  const html=await readFile(join(root,'public/web/index.html'),'utf8');
+  assert(html.includes('/tree/'+revision));assert.match(html,/Base source revision \(local modifications\)/);
+  await buildStatic(root,{revision:'<script>',dirty:false});
+  assert.equal(await readFile(join(root,'public/web/index.html'),'utf8'),marker);
+ } finally {await rm(root,{recursive:true,force:true});}
+});
