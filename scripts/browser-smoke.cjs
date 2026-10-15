@@ -175,7 +175,8 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     const audit=await context.newPage();
     await audit.goto(target);
     await audit.waitForFunction(()=>document.getElementById('evidence-mode')?.textContent.includes('SYNTHETIC'));
-    const storefrontOrigin=(await fs.readFile(path.join(root,'web/storefront-origin.mjs'),'utf8')).match(/STOREFRONT_ORIGIN = '([^']+)'/)[1];
+    const {STOREFRONT_ORIGIN,validateStorefrontOrigin}=await import(path.join(root,'web/storefront-origin.mjs'));
+    assert.equal(validateStorefrontOrigin(STOREFRONT_ORIGIN),'https://notation.systems');
     for (const key of ['setup','signals','evidence']) {
       await audit.locator('#tab-'+key).click();
       if (key==='signals') await audit.waitForFunction(()=>document.querySelector('#thermal-chart svg'));
@@ -183,8 +184,9 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
       console.log(`axe ${key}: ${violations.length} rule${violations.length===1?'':'s'}`);
       assert.deepEqual(violations,[],`axe violations on ${key}: ${JSON.stringify(violations)}`);
     }
-    const hrefs=await audit.locator('[data-path]').evaluateAll(els=>els.map(el=>el.href));
-    assert(hrefs.length>=12&&hrefs.every(href=>href.startsWith(storefrontOrigin)),`storefront links must stay absolute to STOREFRONT_ORIGIN (${storefrontOrigin})`);
+    const destinations=await audit.locator('[data-path]').evaluateAll(els=>els.map(el=>({href:el.getAttribute('href'),disabled:el.getAttribute('aria-disabled')})));
+    assert(destinations.length>=12&&destinations.every(item=>item.href===null&&item.disabled==='true'),'unverified storefront destinations must remain unavailable');
+    assert(await audit.locator('.storefront-status').isVisible());
     await audit.setViewportSize({width:375,height:800});
     await audit.locator('#menu-toggle').click();
     assert.equal(await audit.locator('#menu-toggle').getAttribute('aria-expanded'),'true');

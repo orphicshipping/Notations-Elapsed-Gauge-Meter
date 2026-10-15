@@ -1,9 +1,12 @@
-import {STOREFRONT_ORIGIN} from './storefront-origin.mjs';
+import {STOREFRONT_ORIGIN, validateStorefrontOrigin} from './storefront-origin.mjs';
 
-const origin = String(STOREFRONT_ORIGIN).replace(/\/$/, '');
+validateStorefrontOrigin(STOREFRONT_ORIGIN);
+// No storefront routes have been verified. Keep static and scripted navigation
+// unavailable rather than sending visitors to a parked domain or invented paths.
 for (const link of document.querySelectorAll('[data-path]')) {
-  const path = link.getAttribute('data-path') || '/';
-  link.href = origin + (path.startsWith('/') ? path : `/${path}`);
+  link.removeAttribute('href');
+  link.setAttribute('role', 'link');
+  link.setAttribute('aria-disabled', 'true');
 }
 
 const menu = document.getElementById('menu-toggle');

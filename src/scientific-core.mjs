@@ -1,5 +1,5 @@
 /** Offline only. No clocks, collection, network, hardware or authorization APIs. */
-import {parseEvidence, evaluateFrame} from './evidence.mjs';
+import {validateEvidence, evaluateFrame, parseDocument} from './evidence.mjs';
 import {PROCEDURE} from './procedure.mjs';
 
 export const SCHEMA = 'microgauge-scientific/1';
@@ -20,29 +20,7 @@ export function freeze(value) {
   if (value && typeof value === 'object') {Object.values(value).forEach(freeze); Object.freeze(value);}
   return value;
 }
-/** Detect duplicate decoded keys and bound nesting before JSON.parse loses evidence. */
-export function parseDocument(raw) {
-  check(typeof raw === 'string' && raw.length <= MAX_BYTES && new TextEncoder().encode(raw).byteLength <= MAX_BYTES, 'JSON text must be at most 1 MiB');
-  const scopes = [];
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw[i];
-    if (c === '{' || c === '[') {scopes.push(c === '{' ? new Set() : null); check(scopes.length <= 16, 'nesting limit exceeded');}
-    else if (c === '}' || c === ']') scopes.pop();
-    else if (c === '"') {
-      const start = i;
-      for (i++; i < raw.length; i++) {if (raw[i] === '\\') i++; else if (raw[i] === '"') break;}
-      let next = i + 1;
-      while (next < raw.length && /\s/.test(raw[next])) next++;
-      if (raw[next] === ':') {
-        const key = JSON.parse(raw.slice(start, i + 1));
-        const names = scopes.at(-1);
-        check(names instanceof Set && !names.has(key), 'duplicate object member or malformed object');
-        names.add(key);
-      }
-    }
-  }
-  return JSON.parse(raw);
-}
+export {parseDocument} from './evidence.mjs';
 function validateProvenance(p, session) {
   object(p, ['kind', 'originKind', 'sourceId', 'sourceRevision', 'description'], 'provenance');
   check(KINDS.includes(p.kind), 'unknown evidence kind');
@@ -58,17 +36,32 @@ function validateProvenance(p, session) {
  * All provenance and qualification are assertions, never independently verified.
  * Returns immutable raw text and parsed records; adapters bind the SHA-256; no deduplication or sorting.
  */
-export function parseSource(raw) {
-  const document = parseDocument(raw);
+/** Validate an already decoded envelope without granting source-record identity.
+ * Both raw entry points parse/scan their original text before calling this validator. */
+export function validateSourceDocument(document) {
   object(document, ['schema', 'provenance', 'evidence'], 'document');
   check(document.schema === SCHEMA, `schema must be ${SCHEMA}`);
-  // Validate via the shared contract, but retain the original parsed numbers (including -0).
-  const session = document.evidence;
-  parseEvidence(JSON.stringify(session));
+  const session = validateEvidence(document.evidence);
   const provenance = validateProvenance(document.provenance, session);
+  return {evidence: session, provenance};
+}
+export function parseSource(raw) {
+  const {evidence: session, provenance} = validateSourceDocument(freeze(parseDocument(raw)));
   const source = freeze({schema: SCHEMA, raw, provenance, evidence: session});
   validatedSources.add(source);
   return source;
+}
+
+/** One binary64 fold, preserving Math.min/max signed-zero rules and mean order.
+ * This pure kernel does not change ingestion limits or confer evidence validity. */
+export function foldValues(values) {
+  let minimum = Infinity, maximum = -Infinity, mean = 0, count = 0;
+  for (const value of values) {
+    minimum = Math.min(minimum, value);
+    maximum = Math.max(maximum, value);
+    mean = mean + (value - mean) / (++count);
+  }
+  return count ? {minimum, maximum, mean} : {minimum: null, maximum: null, mean: null};
 }
 
 /** Revalidate at the analysis boundary; callers cannot inject trusted summaries. */
@@ -76,7 +69,7 @@ export function summarizeSource(record, inputSha256, procedureSha256) {
   check(validatedSources.has(record), 'analysis requires a source validated by this module');
   check(/^[0-9a-f]{64}$/.test(inputSha256) && /^[0-9a-f]{64}$/.test(procedureSha256), 'adapter content identities required');
   const {evidence: session, provenance} = record;
-  const frames = session.frames.map((frame, index) => ({index, bracket: frame.bracket, ...evaluateFrame({...session, frames: [frame]}, 0)}));
+  const frames = session.frames.map((frame, index) => ({index, bracket: frame.bracket, ...evaluateFrame(session, index)}));
   const groups = new Map();
   for (const [frameIndex, frame] of session.frames.entries()) {
     for (const [readingIndex, reading] of frame.readings.entries()) {
@@ -87,11 +80,7 @@ export function summarizeSource(record, inputSha256, procedureSha256) {
   }
   const series = [...groups.values()].map(group => {
     const values = group.samples.filter(s => s.included).map(s => s.value);
-    return {...group, count: group.samples.length, includedCount: values.length,
-      minimum: values.length ? Math.min(...values) : null,
-      maximum: values.length ? Math.max(...values) : null,
-      // Incremental mean avoids overflow from summing many finite values.
-      mean: values.length ? values.reduce((mean, value, i) => mean + (value - mean) / (i + 1), 0) : null};
+    return {...group, count: group.samples.length, includedCount: values.length, ...foldValues(values)};
   });
   const report = {schema: SCHEMA, inputSha256, sessionId: session.sessionId,
     procedure: {definition: PROCEDURE, sha256: procedureSha256},

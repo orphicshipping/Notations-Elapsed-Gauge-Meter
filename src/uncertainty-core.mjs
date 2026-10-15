@@ -2,7 +2,7 @@
  * Uncertainty values are source assertions, never independently verified. No covariance yet:
  * each statement is treated alone; correlated components are not modelled (see PRIORITY1.md). */
 export {freeze} from './scientific-core.mjs';
-import {parseDocument, parseSource, freeze, SCHEMA as SCHEMA_V1} from './scientific-core.mjs';
+import {parseDocument, parseSource, validateSourceDocument, freeze, SCHEMA as SCHEMA_V1} from './scientific-core.mjs';
 import {evaluateFrame} from './evidence.mjs';
 import {PROCEDURE} from './procedure.mjs';
 
@@ -34,11 +34,11 @@ function validateStatement(s, label) {
 
 /** Parse a /2 document. Evidence is validated by the unchanged /1 contract. */
 export function parseSourceV2(raw) {
-  const doc = parseDocument(raw);
+  const doc = freeze(parseDocument(raw));
   check(doc !== null && typeof doc === 'object' && !Array.isArray(doc), 'document must be an object');
   check(Object.keys(doc).every(k => ['schema', 'provenance', 'evidence', 'uncertainty', 'migratedFrom'].includes(k)), 'document contains unsupported fields');
   check(doc.schema === SCHEMA_V2, `schema must be ${SCHEMA_V2}`);
-  const v1 = parseSource(JSON.stringify({schema: SCHEMA_V1, provenance: doc.provenance, evidence: doc.evidence}));
+  const v1 = validateSourceDocument({schema: SCHEMA_V1, provenance: doc.provenance, evidence: doc.evidence});
   const u = doc.uncertainty;
   check(Array.isArray(u) && u.length === doc.evidence.frames.length, 'uncertainty must have one entry per frame');
   u.forEach((row, f) => {
@@ -82,7 +82,7 @@ export function summarizeSourceV2(record, inputSha256) {
   check(/^[0-9a-f]{64}$/.test(inputSha256), 'content identity required');
   const s = record.evidence;
   const frames = s.frames.map((frame, f) => {
-    const offline = evaluateFrame({...s, frames: [frame]}, 0);
+    const offline = evaluateFrame(s, f);
     const globalReasons = [];
     if (s.provider.status !== 'qualified') globalReasons.push('PROVIDER_NOT_QUALIFIED');
     if (!s.provider.evidenceIds.length) globalReasons.push('PROVIDER_EVIDENCE_MISSING');
