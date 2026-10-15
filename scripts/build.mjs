@@ -5,13 +5,13 @@ import {join, dirname, resolve} from 'node:path';
 
 export const WEB_FILES = Object.freeze([
   'index.html', 'style.css', 'app.js', 'model.js', 'boot.mjs', 'renderer.mjs',
-  'geometry.mjs', 'fallback.mjs', 'evidence-ui.mjs', 'evidence-controller.mjs', 'favicon.svg',
+  'geometry.mjs', 'fallback.mjs', 'evidence-ui.mjs', 'evidence-controller.mjs', 'panel-tabs.mjs', 'panel-controller.mjs', 'setup-ui.mjs', 'setup-controller.mjs', 'favicon.svg',
   'fonts/title.otf', 'fonts/controls.otf', 'fonts/LICENSE.txt', 'fonts/pixel-7x5_thin.ttf',
   'fonts/pixel-11x5_thin.ttf', 'fonts/pixel-13x7_semibold.ttf', 'fonts/PIXELFONTS-LICENSE.txt',
   'fonts/PIXELFONTS-PROVENANCE.json', 'vendor/three.module.js', 'vendor/three.core.js',
   'vendor/THREE-LICENSE.txt', 'vendor/PROVENANCE.json'
 ]);
-export const BROWSER_FILES = Object.freeze(['browser.mjs', 'scientific-core.mjs', 'evidence.mjs', 'procedure.mjs', 'canonical-json.mjs', 'demo-fixtures.mjs']);
+export const BROWSER_FILES = Object.freeze(['browser.mjs', 'scientific-core.mjs', 'evidence.mjs', 'procedure.mjs', 'canonical-json.mjs', 'demo-fixtures.mjs', 'setup-profile.mjs']);
 const MARKER = 'microgauge-generated-static-output/1\n';
 const ROOT_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'"><meta http-equiv="refresh" content="0; url=./web/"><title>MicroGauge offline evidence demo</title></head><body><p><a href="./web/">Open the MicroGauge offline evidence demo</a></p><p>Synthetic examples. Local file analysis. No hardware access.</p></body></html>\n';
 

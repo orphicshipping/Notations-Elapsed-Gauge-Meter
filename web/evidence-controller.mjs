@@ -5,7 +5,9 @@ export function initializeEvidenceUI(adapter, doc, clock) {
  const node=(tag,value)=>{const el=doc.createElement(tag);el.textContent=value;return el;};
  const put=(id,value)=>{$(id).textContent=value;};
  const list=(id,values)=>$(id).replaceChildren(...values.map(value=>node('li',value)));
- const row=values=>{const tr=doc.createElement('tr');values.forEach(value=>tr.append(node('td',value)));return tr;};
+ const readingColumns=['identity','value','quality','timestamp','age','evidence'];
+ const seriesColumns=['identity','count','minimum','mean','maximum'];
+ const row=(values,columns=[])=>{const tr=doc.createElement('tr');values.forEach((value,index)=>{const cell=node('td',value),column=columns[index];if(column){cell.dataset.column=column;if(['value','count','minimum','mean','maximum'].includes(column))cell.className='cell-number';}tr.append(cell);});return tr;};
  const number=value=>value===null?'UNKNOWN':Object.is(value,-0)?'−0':String(value);
  function stop(){clock.clearInterval(timer);timer=null;put('play','PLAY REPLAY');$('play').setAttribute('aria-pressed','false');}
  function controls(){
@@ -21,7 +23,7 @@ export function initializeEvidenceUI(adapter, doc, clock) {
   put('verdict',result.status==='refused'?'REFUSED · OFFLINE ASSERTIONS':'OFFLINE ASSERTIONS PASS · NO LIVE CLEARANCE');$('verdict').dataset.status=result.status;
   list('reasons',result.reasons.length?result.reasons:['Supplied assertions pass this offline check. They are not independently verified.']);
   put('gap',frame.gapReason?`RECORDED GAP · ${frame.gapReason}`:'No explicit gap marker. Missing required readings still refuse.');
-  const rows=result.readings.map(r=>row([`${r.metric} / ${r.resourceId}`,`${number(r.value)} ${r.unit}`,`${r.status} / ${r.qualified?'qualified assertion':'unqualified'}`,r.sensorTimestamp??'UNKNOWN',`${r.ageMs===null?'UNKNOWN':r.ageMs+' ms'} / ${r.freshness}`,r.sensorEvidenceId??'NONE']));
+  const rows=result.readings.map(r=>row([`${r.metric} / ${r.resourceId}`,`${number(r.value)} ${r.unit}`,`${r.status} / ${r.qualified?'qualified assertion':'unqualified'}`,r.sensorTimestamp??'UNKNOWN',`${r.ageMs===null?'UNKNOWN':r.ageMs+' ms'} / ${r.freshness}`,r.sensorEvidenceId??'NONE'],readingColumns));
   if(!rows.length){const empty=row([frame.gapReason?'No readings. The explicit recorded gap is preserved.':'No readings supplied. Missing required metrics refuse this frame.']);empty.children[0].colSpan=6;rows.push(empty);}
   $('readings').replaceChildren(...rows);controls();
  }
@@ -33,7 +35,7 @@ export function initializeEvidenceUI(adapter, doc, clock) {
   put('kind',p.kind==='replay'?`replay / ${p.originKind} origin`:p.kind);put('total',report.frameCount);put('refused',report.refusedFrameCount);
   put('session',session.sessionId);put('source',p.sourceId);put('revision',p.sourceRevision);put('description',p.description);
   put('provider',`${session.provider.id} / ${session.provider.status} (unverified)`);put('required',session.requiredMetrics.join(', '));put('claims',session.provider.evidenceIds.join(', ')||'NONE');
-  const series=report.series.map(s=>row([`${s.metric} / ${s.resourceId} / ${s.unit}`,`${s.includedCount} / ${s.count}`,number(s.minimum),number(s.mean),number(s.maximum)]));
+  const series=report.series.map(s=>row([`${s.metric} / ${s.resourceId} / ${s.unit}`,`${s.includedCount} / ${s.count}`,number(s.minimum),number(s.mean),number(s.maximum)],seriesColumns));
   $('series').replaceChildren(...series);$('analysis-empty').hidden=report.series.some(s=>s.includedCount>0);
   put('method-id',report.procedure.definition.id);put('input-hash',report.inputSha256);put('method-hash',report.procedure.sha256);put('report-hash',report.reportSha256);list('limitations',report.limitations);renderFrame();
  }
@@ -58,6 +60,7 @@ export function initializeEvidenceUI(adapter, doc, clock) {
  function download(content,name){const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),link=doc.createElement('a');link.href=url;link.download=name;link.click();clock.setTimeout(()=>URL.revokeObjectURL(url),1000);put('import-status','Downloaded locally. No data was transmitted.');}
  $('download').addEventListener('click',()=>{if(record&&!busy)download(record.raw,'microgauge-original-source.json');});
  $('report-download').addEventListener('click',()=>{if(report&&!busy)download(JSON.stringify(report,null,2),'microgauge-descriptive-report.json');});
+ clock.addEventListener('gaugepanelchange',event=>{if(event.detail.active!=='evidence')stop();});
  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stop();});clock.addEventListener('pagehide',()=>{revision++;stop();if(busy){busy=false;put('import-status','Pending import cancelled when this page was left. Previous results are retained.');render();}});
  render();const ready=demo();return {ready,snapshot:()=>({hasRecord:!!record,busy,position,playing:!!timer,origin}),clear:()=>$('clear').click()};
 }

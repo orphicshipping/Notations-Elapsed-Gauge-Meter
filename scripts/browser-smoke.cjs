@@ -7,6 +7,9 @@ const path = require('node:path');
 const http = require('node:http');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright');
+const {assertPanelTabs}=require('../web/tests/tabs-browser.cjs');
+const {assertLayout}=require('../web/tests/layout-browser.cjs');
+const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
 
 (async () => {
   const root = path.resolve(process.env.GAUGE_ROOT || process.cwd());
@@ -53,6 +56,8 @@ const {chromium} = require('playwright');
       return el?.textContent === expected && !document.getElementById('evidence-download').disabled;
     }, hash);
     async function download(id) {
+      // Space repeated browser export actions.
+      await new Promise(resolve => setTimeout(resolve, 1100));
       const ready = page.waitForEvent('download');
       await page.locator('#evidence-' + id).click();
       const result = await ready;
@@ -76,9 +81,12 @@ const {chromium} = require('playwright');
       assert.match(await text('mode'), /IMPORTED/);
     }
     await page.goto(target);
+    await assertPanelTabs(page,{outputDir:process.env.GAUGE_ARTIFACT_DIR});
     await compare(syntheticText('mixed'));
+    await page.locator('#tab-signals').click();
     await page.locator('#thermal-chart').scrollIntoViewIfNeeded();
     await page.waitForFunction(() => document.querySelector('#thermal-chart svg')?.textContent.trim().length > 0 && document.querySelector('#history-chart svg')?.textContent.trim().length > 0);
+    await page.locator('#tab-evidence').click();
     await page.locator('#evidence-demo').scrollIntoViewIfNeeded();
     for (const scenario of SCENARIOS) {
       await page.locator('#evidence-scenario').selectOption(scenario);
@@ -133,9 +141,11 @@ const {chromium} = require('playwright');
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`page overflow at ${width}px`);
       assert(await page.locator('#evidence-demo').isVisible());
     }
+    await assertLayout(page,{outputDir:process.env.GAUGE_ARTIFACT_DIR});
     await page.locator('#evidence-clear').click();
     assert(await page.locator('#evidence-empty').isVisible()); assert(await page.locator('#evidence-loaded').isHidden());
     assert(await page.locator('#evidence-download').isDisabled());
+    const setupPage=await context.newPage();await setupPage.goto(target);await assertSetupFlow(setupPage);await setupPage.close();
     // Simulate unavailable WebCrypto before initialization; fail closed with useful empty state.
     const unavailable = await context.newPage();
     await unavailable.addInitScript(() => Object.defineProperty(window,'crypto',{configurable:true,value:undefined}));

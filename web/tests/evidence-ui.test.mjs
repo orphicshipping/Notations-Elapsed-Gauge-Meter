@@ -89,3 +89,20 @@ test('all five browser-adapter scenarios render exact backend identities and fra
   }
  }
 });
+
+test('semantic column mapping and numeric alignment hooks stay paired with exact data',async()=>{
+ const {$}=await harness();
+ const readings=$('readings').children[0].children;
+ assert.deepEqual(readings.map(c=>c.dataset.column),['identity','value','quality','timestamp','age','evidence']);
+ assert.equal(readings[1].className,'cell-number');assert.match(readings[1].textContent,/°C$/);
+ assert.equal(readings[0].className,undefined);
+ const series=$('series').children[0].children;
+ assert.deepEqual(series.map(c=>c.dataset.column),['identity','count','minimum','mean','maximum']);
+ for(const cell of series.slice(1))assert.equal(cell.className,'cell-number');
+});
+
+test('switching to signals pauses evidence replay without clearing source or selected frame',async()=>{
+ const {$,ui,clock,tick}=await harness();const hash=$('input-hash').textContent;$('play').click();tick();assert(ui.snapshot().playing);const position=ui.snapshot().position;
+ clock.listeners.gaugepanelchange({detail:{active:'signals'}});assert.equal(ui.snapshot().playing,false);assert.equal(ui.snapshot().position,position);assert.equal($('input-hash').textContent,hash);
+ clock.listeners.gaugepanelchange({detail:{active:'evidence'}});assert.equal(ui.snapshot().position,position);assert.equal(ui.snapshot().playing,false);
+});

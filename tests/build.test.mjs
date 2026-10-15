@@ -67,3 +67,25 @@ test('unrecognized output and symlinked source fail closed', async () => {
     await assert.rejects(buildStatic(root), /directory must not be a symlink/);
   } finally {await rm(root, {recursive: true, force: true});}
 });
+
+test('principal panel modules are included in the static runtime allowlist',()=>{
+ assert(WEB_FILES.includes('panel-tabs.mjs'));assert(WEB_FILES.includes('panel-controller.mjs'));
+});
+
+test('offline setup runtime and immutable-profile module are included without service code',()=>{
+ assert(WEB_FILES.includes('setup-ui.mjs'));assert(WEB_FILES.includes('setup-controller.mjs'));assert(BROWSER_FILES.includes('setup-profile.mjs'));
+});
+
+test('CI uses runtime shell paths rather than unavailable job-level runner context', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/scientific-backend.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /\$\{\{\s*runner\.temp/);
+  assert.match(workflow, /NODE_PATH="\$RUNNER_TEMP\/microgauge-browser-qa\/node_modules"/);
+  assert.match(workflow, /timeout-minutes: 10/);
+  assert.match(workflow, /runs-on: ubuntu-24\.04/);
+  assert.doesNotMatch(workflow, /self-hosted|upload-artifact|secrets\./);
+});
+
+test('candidate branch disables Vercel auto-deployment explicitly', async () => {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.deepEqual(config.git.deploymentEnabled, {'work/test-offline-gpu-setup': false});
+});
