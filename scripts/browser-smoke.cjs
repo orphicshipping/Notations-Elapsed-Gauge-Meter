@@ -152,6 +152,7 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     const unavailable = await context.newPage();
     await unavailable.addInitScript(() => Object.defineProperty(window,'crypto',{configurable:true,value:undefined}));
     await unavailable.goto(target);
+    await unavailable.locator('#tab-evidence').click();
     await unavailable.waitForFunction(()=>document.getElementById('evidence-import-status').textContent.startsWith('Could not load'));
     assert(await unavailable.locator('#evidence-empty').isVisible());
     assert.equal(await unavailable.locator('#evidence-report-hash').textContent(),'');
