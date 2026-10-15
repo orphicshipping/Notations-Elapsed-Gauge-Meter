@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {initializeEvidenceUI} from '../evidence-controller.mjs';
-import {analyze,ingest} from '../../src/scientific.mjs';
+import {analyze,analyzeSource,ingest} from '../../src/scientific.mjs';
 import {demoEvidence} from '../../src/evidence.mjs';
 const envelope=()=>({schema:'microgauge-scientific/1',provenance:{kind:'synthetic',sourceId:'synthetic-test',sourceRevision:'1',description:'Invented UI test fixture'},evidence:demoEvidence()});
-const adapter={ingestText:async raw=>ingest(raw),analyzeText:async raw=>analyze(raw),syntheticText:()=>JSON.stringify(envelope()),decodeEvidenceBytes:bytes=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)};
+const adapter={ingestText:async raw=>ingest(raw),analyzeSource:async record=>analyzeSource(record),syntheticText:()=>JSON.stringify(envelope()),decodeEvidenceBytes:bytes=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)};
 class Element{
  constructor(){this.children=[];this.dataset={};this.listeners={};this.attributes={};this.textContent='';this.value='';}
  set innerHTML(_){throw Error('Unsafe HTML sink');}
@@ -105,4 +105,20 @@ test('switching to signals pauses evidence replay without clearing source or sel
  const {$,ui,clock,tick}=await harness();const hash=$('input-hash').textContent;$('play').click();tick();assert(ui.snapshot().playing);const position=ui.snapshot().position;
  clock.listeners.gaugepanelchange({detail:{active:'signals'}});assert.equal(ui.snapshot().playing,false);assert.equal(ui.snapshot().position,position);assert.equal($('input-hash').textContent,hash);
  clock.listeners.gaugepanelchange({detail:{active:'evidence'}});assert.equal(ui.snapshot().position,position);assert.equal(ui.snapshot().playing,false);
+});
+
+test('one ingest passes the exact branded candidate to one analysis without analyzeText',async()=>{
+ let ingests=0,analyses=0,candidate;
+ const {ui}=await harness({ingestText:async raw=>{ingests++;candidate=ingest(raw);return candidate;},analyzeSource:async record=>{analyses++;assert.equal(record,candidate);return analyzeSource(record);},analyzeText:()=>assert.fail('raw input must not be analyzed twice')});
+ assert.equal(ui.snapshot().hasRecord,true);assert.equal(ingests,1);assert.equal(analyses,1);
+});
+test('cancellation after ingest prevents analysis and retains the previous source',async()=>{
+ let delay=false,resolve,analyses=0;
+ const {$,clock,ui}=await harness({ingestText:raw=>delay?new Promise(r=>{resolve=()=>r(ingest(raw));}):ingest(raw),analyzeSource:record=>{analyses++;return analyzeSource(record);}});
+ const old=$('input-hash').textContent;delay=true;const pending=$('demo').click();
+ await new Promise(r=>setImmediate(r));clock.listeners.pagehide();resolve();await pending;
+ assert.equal(analyses,1);assert.equal($('input-hash').textContent,old);assert.equal(ui.snapshot().busy,false);
+});
+test('source export reports a download request rather than confirmed completion',async()=>{
+ const {$}=await harness();$('download').click();assert.match($('import-status').textContent,/Download requested/);assert.doesNotMatch($('import-status').textContent,/Downloaded/);
 });

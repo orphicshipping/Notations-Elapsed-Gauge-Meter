@@ -1,0 +1,11 @@
+{
+  "schema": "microgauge-quantity-registry/1",
+  "quantities": {
+    "temperature": {
+      "canonicalUnit": "°C"
+    },
+    "power": {
+      "canonicalUnit": "W"
+    }
+  }
+}

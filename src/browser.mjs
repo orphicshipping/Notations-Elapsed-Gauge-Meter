@@ -5,6 +5,8 @@ import {canonicalJSON} from './canonical-json.mjs';
 export {syntheticEnvelope, syntheticText, SCENARIOS} from './demo-fixtures.mjs';
 export {SCHEMA, MAX_BYTES} from './scientific-core.mjs';
 
+const ingestedSources = new WeakMap();
+
 async function sha256(raw) {
   if (!globalThis.crypto?.subtle) throw new Error('Local analysis requires WebCrypto on HTTPS or localhost. No report was produced.');
   const bytes = new TextEncoder().encode(raw);
@@ -22,12 +24,20 @@ export function decodeEvidenceBytes(bytes) {
 
 export async function ingestText(raw) {
   const source = parseSource(raw);
-  return freeze({...source, sha256: await sha256(raw)});
+  const record = freeze({...source, sha256: await sha256(raw)});
+  ingestedSources.set(record, source);
+  return record;
 }
 
 export async function analyzeText(raw) {
-  const source = parseSource(raw);
-  const [inputHash, procedureHash] = await Promise.all([sha256(raw), sha256(canonicalJSON(PROCEDURE))]);
-  const report = summarizeSource(source, inputHash, procedureHash);
+  return analyzeSource(await ingestText(raw));
+}
+
+/** Retained record identity is adapter-local; copied or edited objects are refused. */
+export async function analyzeSource(record) {
+  const source = ingestedSources.get(record);
+  if (!source) throw new TypeError('Analysis requires a record ingested by this adapter');
+  const procedureHash = await sha256(canonicalJSON(PROCEDURE));
+  const report = summarizeSource(source, record.sha256, procedureHash);
   return freeze({...report, reportSha256: await sha256(canonicalJSON(report))});
 }

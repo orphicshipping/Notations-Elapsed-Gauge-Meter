@@ -29,3 +29,25 @@ export const PROCEDURE = freeze({
   excluded: ['interpolation', 'time-weighting', 'resampling', 'energy-integration', 'causal-attribution', 'hardware-authorization'],
   authority: 'Content identity is not origin authentication, independent scientific verification, or permission to act.'
 });
+
+/** Registry v1 retains the existing method verbatim. No station procedure is approved here. */
+export const PROCEDURE_REGISTRY = freeze({
+  schema: 'microgauge-procedure-registry/1',
+  procedures: {[PROCEDURE.id]: PROCEDURE},
+  quantityLimits: {[PROCEDURE.id]: {temperature: PROCEDURE.temperature}}
+});
+export const QUANTITY_REGISTRY = freeze({
+  schema: 'microgauge-quantity-registry/1',
+  quantities: {temperature: {canonicalUnit: '°C'}, power: {canonicalUnit: 'W'}}
+});
+export function getProcedure(id) {
+  if (typeof id !== 'string' || !Object.hasOwn(PROCEDURE_REGISTRY.procedures,id)) throw new TypeError('Unknown procedure');
+  return PROCEDURE_REGISTRY.procedures[id];
+}
+/** Null means this procedure declares no limit for this quantity, never a pass verdict. */
+export function getQuantityLimit(procedureId, quantity, unit) {
+  getProcedure(procedureId);
+  if (typeof quantity !== 'string' || !Object.hasOwn(QUANTITY_REGISTRY.quantities,quantity)) throw new TypeError('Unknown quantity');
+  if (QUANTITY_REGISTRY.quantities[quantity].canonicalUnit !== unit) throw new TypeError('Unsupported quantity unit');
+  return PROCEDURE_REGISTRY.quantityLimits[procedureId][quantity] ?? null;
+}

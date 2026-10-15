@@ -5,7 +5,8 @@
   "outputDirectory": "public",
   "git": {
     "deploymentEnabled": {
-      "work/test-offline-gpu-setup": false
+      "work/test-offline-gpu-setup": false,
+      "work/review-p1-reconciliation": false
     }
   },
   "headers": [
