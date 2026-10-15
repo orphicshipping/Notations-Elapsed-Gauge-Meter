@@ -1,5 +1,6 @@
 // Requires a fresh built MicroGauge page. Does not launch a browser or publish.
 const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
 async function assertSetupFlow(page){
  await page.waitForFunction(()=>window.GaugeSetup&&document.getElementById('evidence-input-hash').textContent.length===64);
  const original=await page.locator('#evidence-input-hash').textContent();
@@ -23,14 +24,25 @@ async function assertSetupFlow(page){
  await page.locator('#setup-replay').click();
  assert.equal(await page.locator('#evidence-input-hash').textContent(),original);
  assert.equal(await page.evaluate(()=>window.GaugeSetup.current().runId),first.run.runId);
- await page.locator('#tab-setup').click();await page.locator('#setup-apply').click();
+ await page.locator('#tab-setup').click();
+ const expectedPrevious=await page.evaluate(()=>({run:window.GaugeSetup.current(),chart:window.GaugeApp.exportSnapshot()}));
+ await page.locator('#setup-apply').click();
  await page.waitForFunction(id=>window.GaugeSetup.current().runId!==id,first.run.runId);
  const second=await page.evaluate(()=>window.GaugeSetup.current().runId);
  await page.locator('#tab-setup').click();await page.locator('#setup-apply').click();
  assert.equal(await page.evaluate(()=>window.GaugeSetup.current().runId),second);
  assert.match(await page.locator('#setup-status').textContent(),/Save the previous/);
  assert.equal(await page.locator('#setup-previous-saved').isDisabled(),true);
- const download=page.waitForEvent('download');await page.locator('#setup-export-previous').click();await download;
+ const download=page.waitForEvent('download');await page.locator('#setup-export-previous').click();
+ const result=await download;assert.equal(await result.failure(),null);
+ assert.equal(result.suggestedFilename(),'microgauge-previous-local-run.json');
+ const exported=JSON.parse(await fs.readFile(await result.path(),'utf8'));
+ assert.equal(exported.schema,'microgauge-local-setup-run/1');
+ assert.deepEqual(exported.run,expectedPrevious.run);
+ assert.deepEqual(exported.syntheticChart,expectedPrevious.chart);
+ assert.equal(exported.run.runId,first.run.runId);
+ assert.notEqual(exported.run.runId,second);
+ assert.match(exported.notice,/Imported Evidence is separate/);
  assert.equal(await page.locator('#setup-previous-saved').isDisabled(),false);
  await page.locator('#setup-previous-saved').check();await page.locator('#setup-apply').click();
  await page.waitForFunction(id=>window.GaugeSetup.current().runId!==id,second);

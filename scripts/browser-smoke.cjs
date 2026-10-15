@@ -56,8 +56,9 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
       return el?.textContent === expected && !document.getElementById('evidence-download').disabled;
     }, hash);
     async function download(id) {
-      // Space repeated browser export actions.
+      // Space repeated user export actions; do not burst browser downloads.
       await new Promise(resolve => setTimeout(resolve, 1100));
+      console.log(`Checking export ${id}`);
       const ready = page.waitForEvent('download');
       await page.locator('#evidence-' + id).click();
       const result = await ready;
@@ -89,6 +90,7 @@ const {assertSetupFlow}=require('../web/tests/setup-browser.cjs');
     await page.locator('#tab-evidence').click();
     await page.locator('#evidence-demo').scrollIntoViewIfNeeded();
     for (const scenario of SCENARIOS) {
+      console.log(`Checking synthetic scenario ${scenario}`);
       await page.locator('#evidence-scenario').selectOption(scenario);
       await page.locator('#evidence-demo').click();
       const report = await compare(syntheticText(scenario));
