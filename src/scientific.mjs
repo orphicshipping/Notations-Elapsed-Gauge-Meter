@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Node adapter; all scientific validation and selection live in the shared core. */
 import {createHash} from 'node:crypto';
 import {parseSource, summarizeSource, freeze} from './scientific-core.mjs';

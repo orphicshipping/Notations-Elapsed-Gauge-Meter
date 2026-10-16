@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Offline only, pure. Schema /2 adds per-reading uncertainty statements beside unchanged /1 evidence.
  * Uncertainty values are source assertions, never independently verified. No covariance yet:
  * each statement is treated alone; correlated components are not modelled (see PRIORITY1.md). */

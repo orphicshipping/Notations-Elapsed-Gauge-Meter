@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Node adapter for schema /2. /1 adapters (scientific.mjs, browser.mjs) are unchanged. */
 import {createHash} from 'node:crypto';
 import {parseSourceV2, summarizeSourceV2, migrateV1ToV2, freeze} from './uncertainty-core.mjs';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Descriptive offline setup only. No calibration, evidence mutation or hardware access. */
 import {canonicalJSON} from './canonical-json.mjs';
 
