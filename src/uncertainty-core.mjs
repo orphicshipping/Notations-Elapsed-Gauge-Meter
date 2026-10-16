@@ -19,6 +19,16 @@ export const DECISION_RULE = freeze({
   frame: 'REFUSED if provider, frame, required metric or reading eligibility fails; otherwise FAIL if any eligible reading FAILs, else INDETERMINATE if any is INDETERMINATE, else PASS',
   scope: 'Per-reading statements only. No covariance, no pooling, no guard-band optimisation.'
 });
+/** S4: declared limit sides (D6 governs; NOT inclusive [lo, hi]).
+ * Upper limit L is reject-at-or-above: in range iff x < L.  Lower limit is reject-below: in range iff x >= lo.
+ * Three-way per side: PASS needs the whole interval in range; FAIL needs the whole interval out of range. */
+export const LIMIT_SIDES = freeze({rejectAtOrAbove: 'reject-at-or-above', rejectBelow: 'reject-below'});
+const inRange = {'reject-at-or-above': (x, L) => x < L, 'reject-below': (x, L) => x >= L};
+function sideDecision(lo, hi, L, side) {
+  const ok = inRange[side];
+  if (side === 'reject-at-or-above') return ok(hi, L) ? 'PASS' : !ok(lo, L) ? 'FAIL' : 'INDETERMINATE';
+  return ok(lo, L) ? 'PASS' : !ok(hi, L) ? 'FAIL' : 'INDETERMINATE';
+}
 const validated = new WeakSet();
 function check(c, m) {if (!c) throw new TypeError(`Invalid scientific evidence: ${m}`);}
 
@@ -74,7 +84,8 @@ export function decideReading(value, statement, limits = PROCEDURE.temperature) 
   if (!Number.isFinite(U) || U < 0) return nanInput();
   const lo = value - U, hi = value + U;
   const {rejectAtOrAbove: max, rejectBelow: min} = limits;
-  const decision = (hi < max && lo >= min) ? 'PASS' : (lo >= max || hi < min) ? 'FAIL' : 'INDETERMINATE';
+  const sides = [sideDecision(lo, hi, max, LIMIT_SIDES.rejectAtOrAbove), sideDecision(lo, hi, min, LIMIT_SIDES.rejectBelow)];
+  const decision = sides.includes('FAIL') ? 'FAIL' : sides.includes('INDETERMINATE') ? 'INDETERMINATE' : 'PASS';
   const reason = decision === 'PASS' ? 'interval inside limits' : decision === 'FAIL' ? 'interval wholly outside limits' : 'interval straddles a limit';
   return freeze({decision, reason, expandedUncertainty: U, interval: [lo, hi]});
 }

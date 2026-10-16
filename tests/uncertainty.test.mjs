@@ -114,3 +114,25 @@ test('S5: non-finite or non-numeric input is REFUSED with NAN_INPUT, no comparis
   assert.equal(decideReading(NaN, {state: 'not-supplied'}).decision, 'REFUSED');
   assert.equal(decideReading(50, {...s, standardUncertainty: 1e308, coverageFactor: 10}).reasonCode, 'NAN_INPUT');
 });
+
+test('S4: declared limit sides at both edges (D6 half-open upper, closed lower)', async () => {
+  const {LIMIT_SIDES} = await import('../src/uncertainty-core.mjs');
+  assert.equal(LIMIT_SIDES.rejectAtOrAbove, 'reject-at-or-above'); assert.equal(LIMIT_SIDES.rejectBelow, 'reject-below');
+  const z = {state: 'supplied', standardUncertainty: 0, coverageFactor: 1, source: 't'};
+  const next = (x, d) => { const b = new Float64Array([x]), i = new BigInt64Array(b.buffer); i[0] += BigInt(d); return b[0]; };
+  // upper L=80 reject-at-or-above
+  assert.equal(decideReading(80, z).decision, 'FAIL');
+  assert.equal(decideReading(next(80, -1), z).decision, 'PASS');
+  assert.equal(decideReading(next(80, 1), z).decision, 'FAIL');
+  // lower 0 reject-below: 0 is in range
+  assert.equal(decideReading(0, z).decision, 'PASS');
+  assert.equal(decideReading(-0, z).decision, 'PASS');
+  assert.equal(decideReading(-Number.MIN_VALUE, z).decision, 'FAIL');
+  assert.equal(decideReading(Number.MIN_VALUE, z).decision, 'PASS');
+  // with U: v+U = L is INDETERMINATE; v-U = lo is PASS; v+U < lo is FAIL; v+U = lo is INDETERMINATE (hi in range, lo out)
+  const u1 = {...z, standardUncertainty: 1};
+  assert.equal(decideReading(79, u1).decision, 'INDETERMINATE');
+  assert.equal(decideReading(1, u1).decision, 'PASS');
+  assert.equal(decideReading(-1.5, u1).decision, 'FAIL');
+  assert.equal(decideReading(-1, u1).decision, 'INDETERMINATE');
+});
