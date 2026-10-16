@@ -103,3 +103,14 @@ test('property: report is deterministic and order of uncertainty fill only affec
     assert.equal(a.counts.PASS + a.counts.FAIL + a.counts.INDETERMINATE + a.counts.REFUSED, doc.evidence.frames.length);
   }
 });
+
+test('S5: non-finite or non-numeric input is REFUSED with NAN_INPUT, no comparison', () => {
+  const s = {state: 'supplied', standardUncertainty: 1, coverageFactor: 2, source: 't'};
+  for (const v of [NaN, Infinity, -Infinity, null, undefined, '50', '', {}, 50n]) {
+    const d = decideReading(v, s);
+    assert.equal(d.decision, 'REFUSED'); assert.equal(d.reasonCode, 'NAN_INPUT'); assert.equal(d.grade, 'invalid');
+    assert.equal(d.interval, null); assert.equal(d.expandedUncertainty, null);
+  }
+  assert.equal(decideReading(NaN, {state: 'not-supplied'}).decision, 'REFUSED');
+  assert.equal(decideReading(50, {...s, standardUncertainty: 1e308, coverageFactor: 10}).reasonCode, 'NAN_INPUT');
+});

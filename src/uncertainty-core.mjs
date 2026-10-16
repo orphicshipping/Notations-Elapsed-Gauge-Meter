@@ -66,8 +66,12 @@ export function migrateV1ToV2(rawV1, sha256OfRawV1) {
 
 /** Pure three-way decision for one temperature reading. */
 export function decideReading(value, statement, limits = PROCEDURE.temperature) {
+  // S5: non-finite or non-number input is refused before any comparison (REFUSED precedes conformance).
+  const nanInput = () => freeze({decision: 'REFUSED', reason: 'non-finite or non-numeric input', reasonCode: 'NAN_INPUT', grade: 'invalid', expandedUncertainty: null, interval: null});
+  if (typeof value !== 'number' || !Number.isFinite(value)) return nanInput();
   if (!statement || statement.state !== SUPPLIED) return freeze({decision: 'INDETERMINATE', reason: 'uncertainty not supplied', expandedUncertainty: null, interval: null});
   const U = statement.coverageFactor * statement.standardUncertainty;
+  if (!Number.isFinite(U) || U < 0) return nanInput();
   const lo = value - U, hi = value + U;
   const {rejectAtOrAbove: max, rejectBelow: min} = limits;
   const decision = (hi < max && lo >= min) ? 'PASS' : (lo >= max || hi < min) ? 'FAIL' : 'INDETERMINATE';
@@ -103,7 +107,7 @@ export function summarizeSourceV2(record, inputSha256) {
           {decision: null, reason: 'reading ineligible for conformance', expandedUncertainty: null, interval: null})};
     });
     const nonThermal = offline.reasons.filter(x => !THERMAL.test(x));
-    const decision = eligibilityReasons.length ? 'REFUSED' : readings.some(x => x.decision === 'FAIL') ? 'FAIL'
+    const decision = (eligibilityReasons.length || readings.some(x => x.decision === 'REFUSED')) ? 'REFUSED' : readings.some(x => x.decision === 'FAIL') ? 'FAIL'
       : readings.some(x => x.decision === 'INDETERMINATE') ? 'INDETERMINATE' : 'PASS';
     return {index: f, frameId: frame.id, decision, eligibilityReasons: [...new Set(eligibilityReasons)], offlineStatus: offline.status, nonThermalReasons: nonThermal, readings};
   });
