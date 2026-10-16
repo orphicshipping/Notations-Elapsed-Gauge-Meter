@@ -1,0 +1,121 @@
+{
+ "limits": {
+  "upper": "0x4054000000000000",
+  "lower": "0x0000000000000000"
+ },
+ "rule": "D6",
+ "vectors": [
+  {
+   "label": "upper L, U=0",
+   "value": "0x4054000000000000",
+   "valueDecimal": "80",
+   "u": "0x0000000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "FAIL"
+  },
+  {
+   "label": "upper nextDown(L), U=0",
+   "value": "0x4053ffffffffffff",
+   "valueDecimal": "79.99999999999999",
+   "u": "0x0000000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "PASS"
+  },
+  {
+   "label": "upper nextUp(L), U=0",
+   "value": "0x4054000000000001",
+   "valueDecimal": "80.00000000000001",
+   "u": "0x0000000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "FAIL"
+  },
+  {
+   "label": "upper v+U=L",
+   "value": "0x4053c00000000000",
+   "valueDecimal": "79",
+   "u": "0x3ff0000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "INDETERMINATE"
+  },
+  {
+   "label": "upper v-U=L",
+   "value": "0x4054400000000000",
+   "valueDecimal": "81",
+   "u": "0x3ff0000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "FAIL"
+  },
+  {
+   "label": "upper v+U=nextDown(L)",
+   "value": "0x4053bfffffffffff",
+   "valueDecimal": "78.99999999999999",
+   "u": "0x3ff0000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "PASS"
+  },
+  {
+   "label": "lower 0, U=0",
+   "value": "0x0000000000000000",
+   "valueDecimal": "0",
+   "u": "0x0000000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "PASS"
+  },
+  {
+   "label": "lower -0, U=0",
+   "value": "0x8000000000000000",
+   "valueDecimal": "0",
+   "u": "0x0000000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "PASS"
+  },
+  {
+   "label": "lower -min, U=0",
+   "value": "0x8000000000000001",
+   "valueDecimal": "-5e-324",
+   "u": "0x0000000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "FAIL"
+  },
+  {
+   "label": "lower +min, U=0",
+   "value": "0x0000000000000001",
+   "valueDecimal": "5e-324",
+   "u": "0x0000000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "PASS"
+  },
+  {
+   "label": "lower v-U=0",
+   "value": "0x3ff0000000000000",
+   "valueDecimal": "1",
+   "u": "0x3ff0000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "PASS"
+  },
+  {
+   "label": "lower v+U=0",
+   "value": "0xbff0000000000000",
+   "valueDecimal": "-1",
+   "u": "0x3ff0000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "INDETERMINATE"
+  },
+  {
+   "label": "lower v+U<0",
+   "value": "0xbff8000000000000",
+   "valueDecimal": "-1.5",
+   "u": "0x3ff0000000000000",
+   "k": "0x3ff0000000000000",
+   "expected": "FAIL"
+  },
+  {
+   "label": "rounding tie: binary64 79.7+2*0.15 rounds to exactly L (v+U=L)",
+   "value": "0x4053eccccccccccd",
+   "valueDecimal": "79.7",
+   "u": "0x3fc3333333333333",
+   "k": "0x4000000000000000",
+   "expected": "INDETERMINATE"
+  }
+ ]
+}

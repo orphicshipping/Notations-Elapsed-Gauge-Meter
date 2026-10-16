@@ -1,0 +1,26 @@
+{
+  "id": "microgauge.numeric-contract",
+  "version": 1,
+  "arithmetic": {"format": "IEEE-754 binary64", "rounding": "round-to-nearest, ties-to-even", "fma": "forbidden", "fastMath": "forbidden"},
+  "canonicalForm": "mg-cjson/1",
+  "nonFinite": {"inCanonicalJSON": "forbidden (encoder throws)", "inDecision": "REFUSED with reasonCode NAN_INPUT, grade invalid, no comparison"},
+  "decisionRule": {
+    "id": "D6",
+    "pass": "v + U < L (upper, reject-at-or-above) and v - U >= lo (lower, reject-below)",
+    "fail": "v - U >= L or v + U < lo",
+    "indeterminate": "otherwise; v + U = L is INDETERMINATE",
+    "precedence": "REFUSED (eligibility, NAN_INPUT) is decided before conformance",
+    "note": "Limits are NOT the inclusive range [lo, hi] proposed in slice S4: the upper limit is half-open (x < L in range), the lower is closed (x >= lo in range). D6 governs."
+  },
+  "units": {
+    "°C": {"canonical": true, "displayResolution": "0.01", "displayRounding": "half-even", "displayOnly": true}
+  },
+  "limits": {
+    "microgauge.thermal-acceptance.v2": [
+      {"name": "rejectAtOrAbove", "decimal": "80", "binary64": "0x4054000000000000", "side": "reject-at-or-above", "unit": "°C"},
+      {"name": "rejectBelow", "decimal": "0", "binary64": "0x0000000000000000", "side": "reject-below", "unit": "°C"}
+    ]
+  },
+  "coverageFactor": {"method": "k = t_{0.975}(nu_eff), nu_eff by Welch-Satterthwaite", "infinite": "1.959963984540054", "override": "declared coverageFactor recorded with kSource 'override'"},
+  "vectors": ["spec/vectors/boundary.json", "spec/vectors/mg-cjson-1.json"]
+}
