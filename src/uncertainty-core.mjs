@@ -79,7 +79,7 @@ export function decideReading(value, statement, limits = PROCEDURE.temperature) 
   // S5: non-finite or non-number input is refused before any comparison (REFUSED precedes conformance).
   const nanInput = () => freeze({decision: 'REFUSED', reason: 'non-finite or non-numeric input', reasonCode: 'NAN_INPUT', grade: 'invalid', expandedUncertainty: null, interval: null});
   if (typeof value !== 'number' || !Number.isFinite(value)) return nanInput();
-  if (!statement || statement.state !== SUPPLIED) return freeze({decision: 'INDETERMINATE', reason: 'uncertainty not supplied', expandedUncertainty: null, interval: null});
+  if (!statement || statement.state !== SUPPLIED) return freeze({decision: 'INDETERMINATE', reason: 'uncertainty not supplied', reasonCode: 'UNCERTAINTY_NOT_SUPPLIED', expandedUncertainty: null, interval: null});
   const U = statement.coverageFactor * statement.standardUncertainty;
   if (!Number.isFinite(U) || U < 0) return nanInput();
   const lo = value - U, hi = value + U;
@@ -87,7 +87,8 @@ export function decideReading(value, statement, limits = PROCEDURE.temperature) 
   const sides = [sideDecision(lo, hi, max, LIMIT_SIDES.rejectAtOrAbove), sideDecision(lo, hi, min, LIMIT_SIDES.rejectBelow)];
   const decision = sides.includes('FAIL') ? 'FAIL' : sides.includes('INDETERMINATE') ? 'INDETERMINATE' : 'PASS';
   const reason = decision === 'PASS' ? 'interval inside limits' : decision === 'FAIL' ? 'interval wholly outside limits' : 'interval straddles a limit';
-  return freeze({decision, reason, expandedUncertainty: U, interval: [lo, hi]});
+  const reasonCode = decision === 'PASS' ? 'INTERVAL_INSIDE_LIMITS' : decision === 'FAIL' ? 'INTERVAL_OUTSIDE_LIMITS' : 'INTERVAL_STRADDLES_LIMIT';
+  return freeze({decision, reason, reasonCode, expandedUncertainty: U, interval: [lo, hi]});
 }
 
 const THERMAL = /temperature is at or above|negative or sentinel value/;
@@ -115,7 +116,7 @@ export function summarizeSourceV2(record, inputSha256) {
       return {metric: rd.metric, resourceId: rd.resourceId, unit: rd.unit, value: rd.value,
         uncertainty: record.uncertainty[f][r], eligible, eligibilityReasons: reasons,
         ...(eligible ? decideReading(rd.value, record.uncertainty[f][r]) :
-          {decision: null, reason: 'reading ineligible for conformance', expandedUncertainty: null, interval: null})};
+          {decision: null, reason: 'reading ineligible for conformance', reasonCode: 'READING_INELIGIBLE', expandedUncertainty: null, interval: null})};
     });
     const nonThermal = offline.reasons.filter(x => !THERMAL.test(x));
     const decision = (eligibilityReasons.length || readings.some(x => x.decision === 'REFUSED')) ? 'REFUSED' : readings.some(x => x.decision === 'FAIL') ? 'FAIL'

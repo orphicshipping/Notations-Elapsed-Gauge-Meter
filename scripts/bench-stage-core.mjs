@@ -3,7 +3,7 @@ export const BYTE_LIMIT = 1024 * 1024, BENCH_BYTE_LIMIT = 96 * BYTE_LIMIT;
 // Initial synthetic fixture pins from the Node adapters; change only with reviewed fixture/procedure changes.
 export const CASES = Object.freeze([
   {id: 'P2a-v1', version: 1, inputSha256: 'f1d59014d39d7e4885d0f4c37757337436ab0b47e7270b296a5685e837ef93a1', reportSha256: '409c5c1f81cbd1513529bae0c5ffe828b2c80b3ac6f721ac49c5ed0b90e0828c'},
-  {id: 'P2a-v2', version: 2, inputSha256: '13c80afc2e6593f4f47ef868d8902e0ebb67aa08c32b7c511bc8b174674b23bd', reportSha256: '23de8d024e8bc30c8574be82efd8a8fbbd375d6efeb646b0694381660c98dcc6'},
+  {id: 'P2a-v2', version: 2, inputSha256: '13c80afc2e6593f4f47ef868d8902e0ebb67aa08c32b7c511bc8b174674b23bd', reportSha256: 'e050d0164f37f180937251650c2da36d809efdf6029ce020a17fbf029f6aeb4e'},
   {id: 'P2b-21000-v1', version: 1, readings: 21000, inputSha256: '11f0b2fb3fd5089f55ff27149f46773b7b53628f2ff476ee04d3402245b3e771', reportSha256: 'd0250ccae627b480db85416a8ddf8112446eda49387443b23d1bf2fc31742a90'},
   {id: 'P2b-21000-v2', version: 2, readings: 21000, inputSha256: '5e7e861fe2b1a1af3f34b40bf481ac4ead7cc4328895f0601bbf8783cbb87861', reportSha256: '4516a97e64779e3b9bcadd7123e14db7462c56b8b50d45954a3abf427befaa45'},
   {id: 'P2b-210000-v1', version: 1, readings: 210000, inputSha256: 'b07d3a77808adb70e9fbadacc66cc6f7577a88fd4028e3cfc5ef0974cf3e27fb', reportSha256: '90434f4993c192c1b266d6c07719843385b61bbfb8ec141c896e3b5ff2ccafc2'},

@@ -1,0 +1,29 @@
+{
+  "id": "microgauge.reason-codes",
+  "version": 1,
+  "policy": "Append-only. Codes are never removed, renamed or reused; new codes are appended with the next 'since' version. Free-text 'reason' fields are human-readable only and must never be matched by code.",
+  "codes": [
+    {"code": "PROVIDER_NOT_QUALIFIED", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "PROVIDER_EVIDENCE_MISSING", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "RECORDED_GAP", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "REQUIRED_METRIC_MISSING", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "READING_NOT_VALID", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "READING_NOT_QUALIFIED", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "SENSOR_AGE_NOT_ELIGIBLE", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "NEGATIVE_OR_SENTINEL", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "NAN_INPUT", "class": "eligibility", "since": 1, "status": "active"},
+    {"code": "READING_INELIGIBLE", "class": "decision", "since": 1, "status": "active"},
+    {"code": "UNCERTAINTY_NOT_SUPPLIED", "class": "decision", "since": 1, "status": "active"},
+    {"code": "INTERVAL_INSIDE_LIMITS", "class": "decision", "since": 1, "status": "active"},
+    {"code": "INTERVAL_OUTSIDE_LIMITS", "class": "decision", "since": 1, "status": "active"},
+    {"code": "INTERVAL_STRADDLES_LIMIT", "class": "decision", "since": 1, "status": "active"},
+    {"code": "OK", "class": "sensor", "since": 1, "status": "reserved"},
+    {"code": "OPEN_TC", "class": "sensor", "since": 1, "status": "reserved"},
+    {"code": "SUSPECT_REVERSED", "class": "sensor", "since": 1, "status": "reserved"},
+    {"code": "OUT_OF_RANGE_LOW", "class": "sensor", "since": 1, "status": "reserved"},
+    {"code": "OUT_OF_RANGE_HIGH", "class": "sensor", "since": 1, "status": "reserved"},
+    {"code": "CJ_FAULT", "class": "sensor", "since": 1, "status": "reserved"},
+    {"code": "STALE", "class": "sensor", "since": 1, "status": "reserved"},
+    {"code": "CLOCK_UNSYNCED", "class": "sensor", "since": 1, "status": "reserved"}
+  ]
+}
