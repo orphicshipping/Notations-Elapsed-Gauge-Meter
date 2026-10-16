@@ -24,3 +24,8 @@ test('public UI omits legacy owner context and keeps local-only CSP',async()=>{
  assert.equal((html.match(/<main[ >]/g)||[]).length,1);assert.equal((html.match(/<\/main>/g)||[]).length,1);
  assert.match(html,/class="skip-link" href="#tab-setup"/);
 });
+test('hash-pinned first-party files are licensed via REUSE.toml, not by editing their bytes',async()=>{
+ const toml=await readFile(new URL('../../REUSE.toml',import.meta.url),'utf8');
+ assert.match(toml,/SPDX-License-Identifier = "AGPL-3.0-only"/);
+ for(const f of ['web/model.js','web/geometry.mjs','web/renderer.mjs']){assert(toml.includes('"'+f+'"'),f);assert.doesNotMatch((await readFile(new URL('../../'+f,import.meta.url),'utf8')).slice(0,200),/SPDX/,f);}
+});

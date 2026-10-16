@@ -1,0 +1,9 @@
+version = 1
+
+# Hash-pinned "accepted original bytes" (web/tests/source-boundaries.test.mjs).
+# Licence is declared here so the files' bytes stay untouched.
+[[annotations]]
+path = ["web/model.js", "web/geometry.mjs", "web/renderer.mjs"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Notation Systems"
+SPDX-License-Identifier = "AGPL-3.0-only"
