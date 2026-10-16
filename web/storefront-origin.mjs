@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Owner-designated origin. This configuration does not assert route availability. */
 export const STOREFRONT_ORIGIN = 'https://notation.systems';
 

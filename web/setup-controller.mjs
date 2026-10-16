@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Descriptive metadata only. Never changes a scientific envelope or calibrates the generator. */
 export function initializeSetupUI(api,doc,win){
  const $=id=>doc.getElementById(`setup-${id}`);let applied=null,previous=null,busy=false,revision=0,epoch=0;
