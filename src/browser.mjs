@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Offline browser adapter. WebCrypto hashes local text; nothing is transmitted. */
 import {parseSource, summarizeSource, freeze, MAX_BYTES} from './scientific-core.mjs';
 import {PROCEDURE} from './procedure.mjs';

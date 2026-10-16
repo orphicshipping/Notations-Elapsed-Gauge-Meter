@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** MicroGauge JSON encoding v1, not a cross-language canonicalization standard.
  * Object keys use JavaScript UTF-16 sort order; arrays retain order. JSON.stringify
  * renders strings and finite binary64 numbers, including -0 as 0. No Unicode

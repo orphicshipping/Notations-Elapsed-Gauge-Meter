@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import {open} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {analyze} from './scientific.mjs';

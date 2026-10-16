@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import {createHash} from 'node:crypto';
 import {canonicalJSON} from './canonical-json.mjs';
 export {canonicalJSON} from './canonical-json.mjs';
