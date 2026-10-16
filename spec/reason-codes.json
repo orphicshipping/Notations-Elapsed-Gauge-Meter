@@ -140,6 +140,12 @@
       "class": "decision",
       "since": 1,
       "status": "active"
+    },
+    {
+      "code": "NU_EFF_INVALID",
+      "class": "decision",
+      "since": 1,
+      "status": "active"
     }
   ]
 }

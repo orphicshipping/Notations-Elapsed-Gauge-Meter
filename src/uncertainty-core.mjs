@@ -13,7 +13,7 @@ export const SUPPLIED = 'supplied';
 export const DECISIONS = Object.freeze(['PASS', 'FAIL', 'INDETERMINATE']);
 export const DECISION_RULE = freeze({
   id: 'microgauge.thermal-acceptance.v2',
-  interval: 'value ± k·u (expanded uncertainty U = k·u), binary64; k = t_0.975(nu_eff) (Welch-Satterthwaite) unless a declared coverageFactor override is recorded (kSource)',
+  interval: 'value ± k·u (expanded uncertainty U = k·u), binary64; k = t_0.975(floor(nu_eff)) by exact table lookup (Welch-Satterthwaite, GUM G.4.1; 1.95996 above nu 120) unless a declared coverageFactor override is recorded (kSource)',
   pass: 'value + U < rejectAtOrAbove AND value − U >= rejectBelow',
   fail: 'value − U >= rejectAtOrAbove OR value + U < rejectBelow',
   indeterminate: 'otherwise (interval straddles a limit), or uncertainty not supplied',
@@ -30,20 +30,23 @@ function sideDecision(lo, hi, L, side) {
   if (side === 'reject-at-or-above') return ok(hi, L) ? 'PASS' : !ok(lo, L) ? 'FAIL' : 'INDETERMINATE';
   return ok(lo, L) ? 'PASS' : !ok(hi, L) ? 'FAIL' : 'INDETERMINATE';
 }
-/** S1: two-sided 95 % Student-t quantiles t_{0.975}(nu) (verified by numerical integration, |CDF-0.975| < 3e-11).
- * Between tabulated nu, linear interpolation in 1/nu; beyond 120, interpolation toward nu = infinity (1.959963984540054). */
+/** S1 (Instrumentation Engineer ruling, GUM G.4.1): nu_eff is rounded DOWN to an integer, then t_{0.975} is
+ * looked up exactly. No interpolation. Table values verified by numerical integration (|CDF-0.975| < 3e-11).
+ * Between tabulated entries above 30 the largest tabulated nu <= floor(nu_eff) is used (conservative: larger k).
+ * Above the largest entry (120), and for nu = infinity, k = 1.95996. nu_eff < 1 or non-finite is REFUSED (NU_EFF_INVALID). */
 export const T975 = freeze([[1, 12.706204736], [2, 4.30265273], [3, 3.182446305], [4, 2.776445105], [5, 2.570581836], [6, 2.446911851], [7, 2.364624252], [8, 2.306004135], [9, 2.262157163], [10, 2.228138852], [11, 2.20098516], [12, 2.17881283], [13, 2.160368656], [14, 2.144786688], [15, 2.131449546], [16, 2.119905299], [17, 2.109815578], [18, 2.10092204], [19, 2.093024054], [20, 2.085963447], [21, 2.079613845], [22, 2.073873068], [23, 2.06865761], [24, 2.063898562], [25, 2.059538553], [26, 2.055529439], [27, 2.051830516], [28, 2.048407142], [29, 2.045229642], [30, 2.042272456], [40, 2.02107539], [50, 2.008559112], [60, 2.000297822], [80, 1.990063421], [100, 1.983971519], [120, 1.979930405]]);
-export const T975_INFINITE = 1.959963984540054;
+export const T975_MAX_NU = 120;
+export const T975_ABOVE_MAX = 1.95996;
 export const INFINITE_DOF = 'infinite';
+/** Returns {k, nuEffUsed} or null when nu is < 1 or not finite (caller refuses). */
 export function studentT975(nu) {
-  if (nu === INFINITE_DOF || nu === Infinity) return T975_INFINITE;
-  if (typeof nu !== 'number' || !(nu >= 1)) throw new TypeError('degrees of freedom must be >= 1 or "infinite"');
-  for (let i = 0; i < T975.length; i++) {
-    const [n, t] = T975[i];
-    if (nu === n) return t;
-    if (nu < n) { const [n0, t0] = T975[i - 1]; const w = (1 / n0 - 1 / nu) / (1 / n0 - 1 / n); return t0 + w * (t - t0); }
-  }
-  const [n0, t0] = T975[T975.length - 1]; const w = (1 / n0 - 1 / nu) / (1 / n0); return t0 + w * (T975_INFINITE - t0);
+  if (nu === INFINITE_DOF || nu === Infinity) return {k: T975_ABOVE_MAX, nuEffUsed: INFINITE_DOF};
+  if (typeof nu !== 'number' || !Number.isFinite(nu) || nu < 1) return null;
+  const used = Math.floor(nu);
+  if (used > T975_MAX_NU) return {k: T975_ABOVE_MAX, nuEffUsed: used};
+  let k = null;
+  for (const [n, t] of T975) if (n <= used) k = t;
+  return {k, nuEffUsed: used};
 }
 const dofOk = d => d === INFINITE_DOF || (typeof d === 'number' && Number.isFinite(d) && d >= 1);
 const pow4 = x => { const y = x * x; return y * y; };
@@ -56,12 +59,14 @@ export function welchSatterthwaite(components) {
 }
 /** Resolve k for a supplied statement. A declared coverageFactor is an override and is recorded as such. */
 export function resolveCoverage(s) {
-  let nuEff = null;
-  if (Array.isArray(s.components)) nuEff = welchSatterthwaite(s.components).nuEff;
-  else if (Object.hasOwn(s, 'degreesOfFreedom')) nuEff = s.degreesOfFreedom;
-  if (nuEff !== null && nuEff !== INFINITE_DOF && nuEff < 1) nuEff = 1; // conservative floor (k = t(1))
-  if (typeof s.coverageFactor === 'number') return {k: s.coverageFactor, kSource: 'override', nuEff};
-  if (nuEff !== null) return {k: studentT975(nuEff), kSource: 't-nu-eff', nuEff};
+  let nuEffRaw = null;
+  if (Array.isArray(s.components)) nuEffRaw = welchSatterthwaite(s.components).nuEff;
+  else if (Object.hasOwn(s, 'degreesOfFreedom')) nuEffRaw = s.degreesOfFreedom;
+  const t = nuEffRaw === null ? null : studentT975(nuEffRaw);
+  const nuEffUsed = t ? t.nuEffUsed : null;
+  if (typeof s.coverageFactor === 'number') return {k: s.coverageFactor, kSource: 'override', nuEffRaw: Number.isFinite(nuEffRaw) || nuEffRaw === INFINITE_DOF ? nuEffRaw : null, nuEffUsed};
+  if (nuEffRaw !== null && !t) return {refused: 'NU_EFF_INVALID'};
+  if (t) return {k: t.k, kSource: 't-nu-eff', nuEffRaw, nuEffUsed};
   return null;
 }
 const validated = new WeakSet();
@@ -124,6 +129,7 @@ export function decideReading(value, statement, limits = PROCEDURE.temperature) 
   if (typeof value !== 'number' || !Number.isFinite(value)) return nanInput();
   if (!statement || statement.state !== SUPPLIED) return freeze({decision: 'INDETERMINATE', reason: 'uncertainty not supplied', reasonCode: 'UNCERTAINTY_NOT_SUPPLIED', expandedUncertainty: null, interval: null});
   const cov = resolveCoverage(statement);
+  if (cov && cov.refused) return freeze({decision: 'REFUSED', reason: 'effective degrees of freedom below 1 or not finite', reasonCode: cov.refused, grade: 'invalid', expandedUncertainty: null, interval: null});
   if (!cov) return freeze({decision: 'REFUSED', reason: 'coverage factor undetermined', reasonCode: 'COVERAGE_UNDETERMINED', grade: 'invalid', expandedUncertainty: null, interval: null});
   const U = cov.k * statement.standardUncertainty;
   if (!Number.isFinite(U) || U < 0) return nanInput();
@@ -133,7 +139,7 @@ export function decideReading(value, statement, limits = PROCEDURE.temperature) 
   const decision = sides.includes('FAIL') ? 'FAIL' : sides.includes('INDETERMINATE') ? 'INDETERMINATE' : 'PASS';
   const reason = decision === 'PASS' ? 'interval inside limits' : decision === 'FAIL' ? 'interval wholly outside limits' : 'interval straddles a limit';
   const reasonCode = decision === 'PASS' ? 'INTERVAL_INSIDE_LIMITS' : decision === 'FAIL' ? 'INTERVAL_OUTSIDE_LIMITS' : 'INTERVAL_STRADDLES_LIMIT';
-  return freeze({decision, reason, reasonCode, coverageFactor: cov.k, kSource: cov.kSource, nuEff: cov.nuEff, expandedUncertainty: U, interval: [lo, hi]});
+  return freeze({decision, reason, reasonCode, coverageFactor: cov.k, kSource: cov.kSource, nuEffRaw: cov.nuEffRaw, nuEffUsed: cov.nuEffUsed, expandedUncertainty: U, interval: [lo, hi]});
 }
 
 const THERMAL = /temperature is at or above|negative or sentinel value/;
