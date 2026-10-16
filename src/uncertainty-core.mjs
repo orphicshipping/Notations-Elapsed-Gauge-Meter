@@ -12,7 +12,7 @@ export const SUPPLIED = 'supplied';
 export const DECISIONS = Object.freeze(['PASS', 'FAIL', 'INDETERMINATE']);
 export const DECISION_RULE = freeze({
   id: 'microgauge.thermal-acceptance.v2',
-  interval: 'value ± k·u (expanded uncertainty U = k·u), binary64',
+  interval: 'value ± k·u (expanded uncertainty U = k·u), binary64; k = t_0.975(nu_eff) (Welch-Satterthwaite) unless a declared coverageFactor override is recorded (kSource)',
   pass: 'value + U < rejectAtOrAbove AND value − U >= rejectBelow',
   fail: 'value − U >= rejectAtOrAbove OR value + U < rejectBelow',
   indeterminate: 'otherwise (interval straddles a limit), or uncertainty not supplied',
@@ -29,6 +29,40 @@ function sideDecision(lo, hi, L, side) {
   if (side === 'reject-at-or-above') return ok(hi, L) ? 'PASS' : !ok(lo, L) ? 'FAIL' : 'INDETERMINATE';
   return ok(lo, L) ? 'PASS' : !ok(hi, L) ? 'FAIL' : 'INDETERMINATE';
 }
+/** S1: two-sided 95 % Student-t quantiles t_{0.975}(nu) (verified by numerical integration, |CDF-0.975| < 3e-11).
+ * Between tabulated nu, linear interpolation in 1/nu; beyond 120, interpolation toward nu = infinity (1.959963984540054). */
+export const T975 = freeze([[1, 12.706204736], [2, 4.30265273], [3, 3.182446305], [4, 2.776445105], [5, 2.570581836], [6, 2.446911851], [7, 2.364624252], [8, 2.306004135], [9, 2.262157163], [10, 2.228138852], [11, 2.20098516], [12, 2.17881283], [13, 2.160368656], [14, 2.144786688], [15, 2.131449546], [16, 2.119905299], [17, 2.109815578], [18, 2.10092204], [19, 2.093024054], [20, 2.085963447], [21, 2.079613845], [22, 2.073873068], [23, 2.06865761], [24, 2.063898562], [25, 2.059538553], [26, 2.055529439], [27, 2.051830516], [28, 2.048407142], [29, 2.045229642], [30, 2.042272456], [40, 2.02107539], [50, 2.008559112], [60, 2.000297822], [80, 1.990063421], [100, 1.983971519], [120, 1.979930405]]);
+export const T975_INFINITE = 1.959963984540054;
+export const INFINITE_DOF = 'infinite';
+export function studentT975(nu) {
+  if (nu === INFINITE_DOF || nu === Infinity) return T975_INFINITE;
+  if (typeof nu !== 'number' || !(nu >= 1)) throw new TypeError('degrees of freedom must be >= 1 or "infinite"');
+  for (let i = 0; i < T975.length; i++) {
+    const [n, t] = T975[i];
+    if (nu === n) return t;
+    if (nu < n) { const [n0, t0] = T975[i - 1]; const w = (1 / n0 - 1 / nu) / (1 / n0 - 1 / n); return t0 + w * (t - t0); }
+  }
+  const [n0, t0] = T975[T975.length - 1]; const w = (1 / n0 - 1 / nu) / (1 / n0); return t0 + w * (T975_INFINITE - t0);
+}
+const dofOk = d => d === INFINITE_DOF || (typeof d === 'number' && Number.isFinite(d) && d >= 1);
+const pow4 = x => { const y = x * x; return y * y; };
+/** Welch–Satterthwaite: nu_eff = u_c^4 / sum(u_i^4 / nu_i), u_c = sqrt(sum u_i^2), summed in declared order. */
+export function welchSatterthwaite(components) {
+  let ss = 0, den = 0;
+  for (const c of components) { ss += c.standardUncertainty * c.standardUncertainty; if (c.degreesOfFreedom !== INFINITE_DOF) den += pow4(c.standardUncertainty) / c.degreesOfFreedom; }
+  const uc = Math.sqrt(ss);
+  return {combinedStandardUncertainty: uc, nuEff: den === 0 ? INFINITE_DOF : pow4(uc) / den};
+}
+/** Resolve k for a supplied statement. A declared coverageFactor is an override and is recorded as such. */
+export function resolveCoverage(s) {
+  let nuEff = null;
+  if (Array.isArray(s.components)) nuEff = welchSatterthwaite(s.components).nuEff;
+  else if (Object.hasOwn(s, 'degreesOfFreedom')) nuEff = s.degreesOfFreedom;
+  if (nuEff !== null && nuEff !== INFINITE_DOF && nuEff < 1) nuEff = 1; // conservative floor (k = t(1))
+  if (typeof s.coverageFactor === 'number') return {k: s.coverageFactor, kSource: 'override', nuEff};
+  if (nuEff !== null) return {k: studentT975(nuEff), kSource: 't-nu-eff', nuEff};
+  return null;
+}
 const validated = new WeakSet();
 function check(c, m) {if (!c) throw new TypeError(`Invalid scientific evidence: ${m}`);}
 
@@ -36,9 +70,17 @@ function validateStatement(s, label) {
   check(s !== null && typeof s === 'object' && !Array.isArray(s), `${label} must be an object`);
   if (s.state === NOT_SUPPLIED) {check(Object.keys(s).every(k => k === 'state'), `${label} not-supplied carries no values`); return;}
   check(s.state === SUPPLIED, `${label}.state must be supplied or not-supplied`);
-  check(Object.keys(s).every(k => ['state', 'standardUncertainty', 'coverageFactor', 'source'].includes(k)), `${label} contains unsupported fields`);
+  check(Object.keys(s).every(k => ['state', 'standardUncertainty', 'coverageFactor', 'degreesOfFreedom', 'components', 'source'].includes(k)), `${label} contains unsupported fields`);
   check(typeof s.standardUncertainty === 'number' && Number.isFinite(s.standardUncertainty) && s.standardUncertainty >= 0, `${label}.standardUncertainty must be finite and >= 0`);
-  check(typeof s.coverageFactor === 'number' && Number.isFinite(s.coverageFactor) && s.coverageFactor >= 1 && s.coverageFactor <= 10, `${label}.coverageFactor must be in [1, 10]`);
+  if (Object.hasOwn(s, 'coverageFactor')) check(typeof s.coverageFactor === 'number' && Number.isFinite(s.coverageFactor) && s.coverageFactor >= 1 && s.coverageFactor <= 10, `${label}.coverageFactor must be in [1, 10]`);
+  check(!(Object.hasOwn(s, 'degreesOfFreedom') && Object.hasOwn(s, 'components')), `${label} gives degreesOfFreedom or components, not both`);
+  if (Object.hasOwn(s, 'degreesOfFreedom')) check(dofOk(s.degreesOfFreedom), `${label}.degreesOfFreedom must be >= 1 or "infinite"`);
+  if (Object.hasOwn(s, 'components')) {
+    check(Array.isArray(s.components) && s.components.length >= 1 && s.components.length <= 64, `${label}.components must be a nonempty array`);
+    s.components.forEach((c, i) => check(c && typeof c === 'object' && Object.keys(c).every(k => ['standardUncertainty', 'degreesOfFreedom'].includes(k)) && typeof c.standardUncertainty === 'number' && Number.isFinite(c.standardUncertainty) && c.standardUncertainty >= 0 && dofOk(c.degreesOfFreedom), `${label}.components[${i}] must be {standardUncertainty >= 0, degreesOfFreedom}`));
+    check(welchSatterthwaite(s.components).combinedStandardUncertainty === s.standardUncertainty, `${label}.standardUncertainty must equal the root-sum-square of components`);
+  }
+  check(Object.hasOwn(s, 'coverageFactor') || Object.hasOwn(s, 'degreesOfFreedom') || Object.hasOwn(s, 'components'), `${label} needs degreesOfFreedom, components or a declared coverageFactor override`);
   check(typeof s.source === 'string' && s.source.trim().length > 0 && s.source.length <= 1024, `${label}.source must be nonempty text`);
 }
 
@@ -80,7 +122,9 @@ export function decideReading(value, statement, limits = PROCEDURE.temperature) 
   const nanInput = () => freeze({decision: 'REFUSED', reason: 'non-finite or non-numeric input', reasonCode: 'NAN_INPUT', grade: 'invalid', expandedUncertainty: null, interval: null});
   if (typeof value !== 'number' || !Number.isFinite(value)) return nanInput();
   if (!statement || statement.state !== SUPPLIED) return freeze({decision: 'INDETERMINATE', reason: 'uncertainty not supplied', reasonCode: 'UNCERTAINTY_NOT_SUPPLIED', expandedUncertainty: null, interval: null});
-  const U = statement.coverageFactor * statement.standardUncertainty;
+  const cov = resolveCoverage(statement);
+  if (!cov) return freeze({decision: 'REFUSED', reason: 'coverage factor undetermined', reasonCode: 'COVERAGE_UNDETERMINED', grade: 'invalid', expandedUncertainty: null, interval: null});
+  const U = cov.k * statement.standardUncertainty;
   if (!Number.isFinite(U) || U < 0) return nanInput();
   const lo = value - U, hi = value + U;
   const {rejectAtOrAbove: max, rejectBelow: min} = limits;
@@ -88,7 +132,7 @@ export function decideReading(value, statement, limits = PROCEDURE.temperature) 
   const decision = sides.includes('FAIL') ? 'FAIL' : sides.includes('INDETERMINATE') ? 'INDETERMINATE' : 'PASS';
   const reason = decision === 'PASS' ? 'interval inside limits' : decision === 'FAIL' ? 'interval wholly outside limits' : 'interval straddles a limit';
   const reasonCode = decision === 'PASS' ? 'INTERVAL_INSIDE_LIMITS' : decision === 'FAIL' ? 'INTERVAL_OUTSIDE_LIMITS' : 'INTERVAL_STRADDLES_LIMIT';
-  return freeze({decision, reason, reasonCode, expandedUncertainty: U, interval: [lo, hi]});
+  return freeze({decision, reason, reasonCode, coverageFactor: cov.k, kSource: cov.kSource, nuEff: cov.nuEff, expandedUncertainty: U, interval: [lo, hi]});
 }
 
 const THERMAL = /temperature is at or above|negative or sentinel value/;
