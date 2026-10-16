@@ -1,0 +1,57 @@
+{
+ "rule": "k = t_0.975(floor(nu_eff)), exact lookup; >120 or infinite -> 1.95996; <1 or non-finite -> REFUSED NU_EFF_INVALID",
+ "vectors": [
+  {
+   "label": "non-integer rounds down",
+   "nuEff": 9.7,
+   "nuEffUsed": 9,
+   "k": 2.262157163
+  },
+  {
+   "label": "exactly 1",
+   "nuEff": 1,
+   "nuEffUsed": 1,
+   "k": 12.706204736
+  },
+  {
+   "label": "0.99 refused",
+   "nuEff": 0.99,
+   "refused": "NU_EFF_INVALID"
+  },
+  {
+   "label": "table max",
+   "nuEff": 120,
+   "nuEffUsed": 120,
+   "k": 1.979930405
+  },
+  {
+   "label": "table max + 1",
+   "nuEff": 121,
+   "nuEffUsed": 121,
+   "k": 1.95996
+  },
+  {
+   "label": "very large",
+   "nuEff": 1e+300,
+   "nuEffUsed": 1e+300,
+   "k": 1.95996
+  },
+  {
+   "label": "infinite",
+   "nuEff": "infinite",
+   "nuEffUsed": "infinite",
+   "k": 1.95996
+  },
+  {
+   "label": "between entries 35 -> 30",
+   "nuEff": 35.9,
+   "nuEffUsed": 35,
+   "k": 2.042272456
+  },
+  {
+   "label": "zero refused",
+   "nuEff": 0,
+   "refused": "NU_EFF_INVALID"
+  }
+ ]
+}

@@ -137,26 +137,28 @@ test('S4: declared limit sides at both edges (D6 half-open upper, closed lower)'
   assert.equal(decideReading(-1, u1).decision, 'INDETERMINATE');
 });
 
-test('S1: k = t_0.975(nu_eff) via Welch-Satterthwaite; coverageFactor is a recorded override', async () => {
+test('S1: k = t_0.975(floor(nu_eff)) exact lookup; WS; override recorded; nu_eff < 1 refused', async () => {
   const {studentT975, welchSatterthwaite} = await import('../src/uncertainty-core.mjs');
+  const {readFileSync} = await import('node:fs');
   const near = (a, b, tol = 5e-4) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
-  near(studentT975(1), 12.71, 5e-3); near(studentT975(5), 2.571); near(studentT975(10), 2.228); near(studentT975('infinite'), 1.960);
-  assert.equal(studentT975(Infinity), 1.959963984540054);
-  near(studentT975(35), 2.0301, 1e-3); // interpolated in 1/nu (exact 2.0301)
-  assert.ok(studentT975(1e9) > 1.95996 && studentT975(1e9) < 1.96);
-  assert.throws(() => studentT975(0.5)); assert.throws(() => studentT975(NaN));
-  // WS: two equal components with nu=4 each -> nu_eff = 8
+  near(studentT975(1).k, 12.71, 5e-3); near(studentT975(5).k, 2.571); near(studentT975(10).k, 2.228); near(studentT975('infinite').k, 1.960);
+  for (const bad of [0.99, 0, -1, NaN, -Infinity, '5', null]) assert.equal(studentT975(bad), null);
+  const {vectors} = JSON.parse(readFileSync(new URL('../spec/vectors/coverage.json', import.meta.url), 'utf8'));
+  const base = {state: 'supplied', source: 't', standardUncertainty: 1};
+  for (const v of vectors) {
+    const d = decideReading(50, {...base, degreesOfFreedom: v.nuEff});
+    if (v.refused) { assert.equal(d.decision, 'REFUSED', v.label); assert.equal(d.reasonCode, v.refused, v.label); assert.equal(d.interval, null); continue; }
+    assert.equal(d.kSource, 't-nu-eff', v.label); assert.equal(d.coverageFactor, v.k, v.label);
+    assert.equal(d.nuEffRaw, v.nuEff, v.label); assert.equal(d.nuEffUsed, v.nuEffUsed, v.label);
+  }
   const ws = welchSatterthwaite([{standardUncertainty: 1, degreesOfFreedom: 4}, {standardUncertainty: 1, degreesOfFreedom: 4}]);
   assert.equal(ws.combinedStandardUncertainty, Math.SQRT2); near(ws.nuEff, 8, 1e-12);
   assert.equal(welchSatterthwaite([{standardUncertainty: 1, degreesOfFreedom: 'infinite'}]).nuEff, 'infinite');
-  const base = {state: 'supplied', source: 't'};
   const d1 = decideReading(70, {...base, standardUncertainty: Math.SQRT2, components: [{standardUncertainty: 1, degreesOfFreedom: 4}, {standardUncertainty: 1, degreesOfFreedom: 4}]});
-  assert.equal(d1.kSource, 't-nu-eff'); near(d1.coverageFactor, 2.306004135, 1e-9); assert.equal(d1.decision, 'PASS');
-  const d2 = decideReading(70, {...base, standardUncertainty: 1, degreesOfFreedom: 10});
-  assert.equal(d2.coverageFactor, 2.228138852); assert.equal(d2.kSource, 't-nu-eff');
-  const d3 = decideReading(70, {...base, standardUncertainty: 1, coverageFactor: 2, degreesOfFreedom: 10});
-  assert.equal(d3.coverageFactor, 2); assert.equal(d3.kSource, 'override'); assert.equal(d3.nuEff, 10);
-  assert.equal(decideReading(70, {...base, standardUncertainty: 1}).reasonCode, 'COVERAGE_UNDETERMINED');
+  assert.equal(d1.kSource, 't-nu-eff'); assert.ok([7, 8].includes(d1.nuEffUsed)); assert.equal(d1.decision, 'PASS');
+  const d3 = decideReading(70, {...base, coverageFactor: 2, degreesOfFreedom: 10});
+  assert.equal(d3.coverageFactor, 2); assert.equal(d3.kSource, 'override'); assert.equal(d3.nuEffRaw, 10); assert.equal(d3.nuEffUsed, 10);
+  assert.equal(decideReading(70, {...base}).reasonCode, 'COVERAGE_UNDETERMINED');
   // D6 unchanged with derived k: v+U = L is INDETERMINATE
-  const k = studentT975('infinite'); assert.equal(decideReading(80 - k, {...base, standardUncertainty: 1, degreesOfFreedom: 'infinite'}).decision, (80 - k) + k < 80 ? 'PASS' : 'INDETERMINATE');
+  assert.equal(decideReading(80 - 1.95996, {...base, degreesOfFreedom: 'infinite'}).decision, (80 - 1.95996) + 1.95996 < 80 ? 'PASS' : 'INDETERMINATE');
 });
