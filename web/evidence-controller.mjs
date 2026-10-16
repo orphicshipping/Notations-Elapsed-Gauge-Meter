@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Presentation only. Every verdict and statistic comes from the shared offline backend. */
 export function initializeEvidenceUI(adapter, doc, clock) {
  const $=id=>doc.getElementById(`evidence-${id}`);

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import {STOREFRONT_ORIGIN, validateStorefrontOrigin} from './storefront-origin.mjs';
 
 validateStorefrontOrigin(STOREFRONT_ORIGIN);

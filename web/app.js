@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
 let currentSetupRun=null;
 const $=id=>document.getElementById(id),M=GaugeModel;
