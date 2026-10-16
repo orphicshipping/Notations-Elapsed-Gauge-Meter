@@ -40,7 +40,7 @@ test('offline replay navigation does not apply or modify configuration; custom s
 });
 test('setup markup has no enabled networking controls and defaults to setup',async()=>{
  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');assert.match(html,/<button[^>]*disabled[^>]*>OWN NETWORK · UNAVAILABLE/);assert.match(html,/id="tab-setup"[^>]*aria-selected="true"/);
- assert.match(html,/No connection, discovery, scanning or network configuration/);assert.match(html,/These fields do not calibrate or change the synthetic generator/);
+ assert.match(html,/No connection, discovery, scanning or network configuration/);assert.match(html,/These fields do not adjust or change the synthetic generator/);
 });
 
 test('leaving page or Setup invalidates a pending Apply before run creation',async()=>{
