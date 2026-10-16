@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Offline only. No clocks, collection, network, hardware or authorization APIs. */
 import {validateEvidence, evaluateFrame, parseDocument} from './evidence.mjs';
 import {PROCEDURE} from './procedure.mjs';

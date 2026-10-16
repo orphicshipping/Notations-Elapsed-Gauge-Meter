@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Offline assertions only. This module cannot qualify hardware or authorize action. */
 import {PROCEDURE, getQuantityLimit} from './procedure.mjs';
 const TEMPERATURE_LIMIT = getQuantityLimit(PROCEDURE.id, 'temperature', '°C');

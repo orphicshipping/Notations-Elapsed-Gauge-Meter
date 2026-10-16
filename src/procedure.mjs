@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Independently authored, data-only description of the current backend method.
  * Revision changes must accompany changed arithmetic, gates or selection semantics.
  */
