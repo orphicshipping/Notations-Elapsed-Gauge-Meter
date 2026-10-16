@@ -21,6 +21,10 @@ test('project and third-party licence links are usable without storefront routin
   assert(html.includes('href="'+href+'"'));
  assert.match(html,/data-build-source/);
 });
+test('AGPL source-code link to the public repository is visible in the footer and its inlined copy',async()=>{
+ const link='href="https://github.com/notationsystems/Notations-MicroGauge-Demo"';
+ for(const p of ['../web/index.html','../web/partials/footer.html']) assert((await readFile(new URL(p,import.meta.url),'utf8')).includes(link),p);
+});
 
 test('source identity requires readable Git revision and status; failures remain unknown',()=>{
  const root='/fixture';
