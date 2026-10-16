@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import {test} from 'node:test';import assert from 'node:assert/strict';import{parsePath,TriangleBuilder,rgba}from'../geometry.mjs';
 test('path parser preserves disconnected intervals and relative commands',()=>{assert.deepEqual(parsePath('M1,2L3,4 M8 9h2v-3'),[[[1,2],[3,4]],[[8,9],[10,9],[10,6]]]);});
 test('closed paths and implicit lines parse correctly',()=>assert.deepEqual(parsePath('M0 0 10 0 10 10Z'),[[[0,0],[10,0],[10,10],[0,0]]]));
