@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Accessible local view switching. Data belongs to the existing panel controllers. */
 export function initializePanelTabs({document:doc,window:win,loadCharts}) {
  const keys=['setup','signals','evidence'],tabs=keys.map(key=>doc.getElementById(`tab-${key}`)),panels=keys.map(key=>doc.getElementById(`panel-${key}`));

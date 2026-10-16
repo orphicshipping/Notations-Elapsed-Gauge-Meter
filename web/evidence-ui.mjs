@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import {initializeEvidenceUI} from './evidence-controller.mjs';
 try {
  const adapter=await import('../src/browser.mjs');
