@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {STOREFRONT_ORIGIN, validateStorefrontOrigin} from '../storefront-origin.mjs';
@@ -41,7 +42,7 @@ test('chrome cannot activate unverified paths, including a hostile data-path', a
     removeAttribute(key){delete this.attributes[key];},
     setAttribute(key,value){this.attributes[key]=value;}
   }));
-  const source=(await read('chrome.mjs')).replace(/^import[^\n]+\n/,'');
+  const source=(await read('chrome.mjs')).replace(/^(\/\/[^\n]*\n)?import[^\n]+\n/,'$1');
   vm.runInNewContext(source,{
     STOREFRONT_ORIGIN,validateStorefrontOrigin,
     document:{querySelectorAll:()=>links,getElementById:()=>null}

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Test-only content consistency check. A matching digest does not authenticate origin. */
 import {createHash} from 'node:crypto';
 
