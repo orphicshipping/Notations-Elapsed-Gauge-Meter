@@ -64,11 +64,14 @@ export function migrateV1ToV2(rawV1, sha256OfRawV1) {
     migratedFrom: {schema: SCHEMA_V1, sha256: sha256OfRawV1}});
 }
 
-/** Pure three-way decision for one temperature reading. */
+/** Pure three-way decision for one temperature reading. Throws TypeError before
+ * returning a decision if binary64 expanded uncertainty or endpoints overflow. */
 export function decideReading(value, statement, limits = PROCEDURE.temperature) {
   if (!statement || statement.state !== SUPPLIED) return freeze({decision: 'INDETERMINATE', reason: 'uncertainty not supplied', expandedUncertainty: null, interval: null});
   const U = statement.coverageFactor * statement.standardUncertainty;
+  check(Number.isFinite(U), 'expanded uncertainty k * u must be finite');
   const lo = value - U, hi = value + U;
+  check(Number.isFinite(lo) && Number.isFinite(hi), 'uncertainty interval endpoints value +/- U must be finite');
   const {rejectAtOrAbove: max, rejectBelow: min} = limits;
   const decision = (hi < max && lo >= min) ? 'PASS' : (lo >= max || hi < min) ? 'FAIL' : 'INDETERMINATE';
   const reason = decision === 'PASS' ? 'interval inside limits' : decision === 'FAIL' ? 'interval wholly outside limits' : 'interval straddles a limit';
