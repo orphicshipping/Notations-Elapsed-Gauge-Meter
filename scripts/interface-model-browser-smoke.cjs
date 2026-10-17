@@ -30,7 +30,7 @@ const {chromium} = require('playwright');
     await new Promise((resolve, reject) => {server.once('error', reject); server.listen(0, '127.0.0.1', resolve);});
     const target = `http://127.0.0.1:${server.address().port}/web/interface-model.html`;
     const origin = new URL(target).origin;
-    browser = await chromium.launch({channel:'chrome', headless:true, chromiumSandbox:true, timeout:30000});
+    browser = await chromium.launch({headless:true, chromiumSandbox:true, timeout:30000});
     console.log(JSON.stringify({browser:browser.version(), scenario:expected.source.traceId, sandboxRequested:true}));
     const context = await browser.newContext();
     await context.addInitScript({path:path.join(root, 'scripts/vendor/axe.min.js')});

@@ -176,5 +176,8 @@ test('dedicated browser smoke covers fail-closed verification and only two synth
   assert.match(smoke, /webcrypto|crypto/);
   assert.match(smoke, /axe\.run/);
   assert.match(smoke, /hardwareApiAccess/);
+  assert.doesNotMatch(smoke, /channel\s*:/, 'use the pinned Playwright Chromium distribution');
+  assert.match(smoke, /chromiumSandbox:true/);
+  assert.match(smoke, /headless:true/);
   assert.deepEqual([...new Set([...smoke.matchAll(/interface-model-\d+\.png/g)].map(m => m[0]))], ['interface-model-375.png', 'interface-model-1440.png']);
 });
