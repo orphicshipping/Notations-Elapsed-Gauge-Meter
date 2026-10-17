@@ -223,10 +223,14 @@ recompute measurements, and display playback cadence is not a sampling clock.
 Report statistics remain full-record summaries, with excluded frames identified.
 
 Pull-request CI separately runs Node tests/static build and a ten-minute-bounded
-Chromium job using official Playwright 1.58.2 with its pinned Chromium distribution.
+Chromium job using pinned official Playwright 1.58.2 tooling. Both browser smokes
+select the runner's installed Chrome with headless mode and Chromium sandboxing
+enabled, and record its actual version and channel; Chrome's version is not pinned.
 Browser tooling is installed only in the ephemeral runner, not in the product.
-The browser test serves generated files on loopback and rejects external page
-requests. No secrets, hardware, artifact uploads or deployment commands are used.
+The browser tests serve generated files on loopback and reject external page
+requests. CI retains only the explicitly allowlisted synthetic PNG screenshots
+and synthetic benchmark JSON receipt for one day, excluding hidden files. No
+private inputs, secrets, hardware or deployment commands are used.
 Browser results must be reported separately from Node-hosted WebCrypto/unit tests.
 A successful static build or hosting READY state alone does not prove browser
 behavior or scientific qualification.

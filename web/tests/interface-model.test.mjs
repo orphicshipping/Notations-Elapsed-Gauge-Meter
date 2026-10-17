@@ -4,6 +4,7 @@ import {readFile, mkdtemp, mkdir, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash, webcrypto} from 'node:crypto';
+import vm from 'node:vm';
 import {analyzeSimulatedTrace, SIMULATED_MODEL} from '../../src/simulated-interface.mjs';
 import {contentSHA256} from '../../src/content-identity.mjs';
 import {WEB_FILES, BROWSER_FILES, buildStatic} from '../../scripts/build.mjs';
@@ -176,8 +177,40 @@ test('dedicated browser smoke covers fail-closed verification and only two synth
   assert.match(smoke, /webcrypto|crypto/);
   assert.match(smoke, /axe\.run/);
   assert.match(smoke, /hardwareApiAccess/);
-  assert.doesNotMatch(smoke, /channel\s*:/, 'use the pinned Playwright Chromium distribution');
-  assert.match(smoke, /chromiumSandbox:true/);
-  assert.match(smoke, /headless:true/);
   assert.deepEqual([...new Set([...smoke.matchAll(/interface-model-\d+\.png/g)].map(m => m[0]))], ['interface-model-375.png', 'interface-model-1440.png']);
+});
+
+function assertScenarioBrowserLaunch(smoke) {
+  assert.equal((smoke.match(/chromium\s*\.\s*launch\s*\(/g) || []).length, 1, 'one explicit browser launch without a fallback');
+  const invocation = smoke.match(/browser = await chromium\.launch\(([^;]+)\);/);
+  assert.ok(invocation, 'one explicit launch expression');
+  const options = structuredClone(vm.runInNewContext(`(${invocation[1]})`, {}, {timeout:100}));
+  assert.deepEqual(options, {channel:'chrome', headless:true, chromiumSandbox:true, timeout:30000});
+  assert.doesNotMatch(smoke, /CHROME_PATH|executablePath|ignoreDefaultArgs|--no-sandbox|--disable(?:-setuid)?-sandbox|chromiumSandbox\s*:\s*false/);
+  assert.match(smoke, /console\.log\(JSON\.stringify\(\{browser:browser\.version\(\), channel:'chrome', scenario:expected\.source\.traceId, sandboxRequested:true\}\)\)/,
+    'record the selected channel, actual browser version, scenario and requested sandbox');
+}
+
+test('dedicated browser smoke uses installed Chrome with sandboxing and records its actual version', async () => {
+  assertScenarioBrowserLaunch(await readFile(new URL('../../scripts/interface-model-browser-smoke.cjs', import.meta.url), 'utf8'));
+});
+
+test('dedicated browser launch guard rejects weakened options and additional launches', async t => {
+  const smoke = await readFile(new URL('../../scripts/interface-model-browser-smoke.cjs', import.meta.url), 'utf8');
+  const mutations = [
+    ['unbounded timeout', source => source.replace('timeout:30000', 'timeout:0')],
+    ['overridden headless mode', source => source.replace('headless:true', 'headless:true, headless:false')],
+    ['overridden channel', source => source.replace("channel:'chrome'", "channel:'chrome', channel:'chromium'")],
+    ['computed sandbox override', source => source.replace('chromiumSandbox:true', 'chromiumSandbox:true, ["chromiumSandbox"]:false')],
+    ['second empty launch', source => source + '\nchromium.launch({});\n'],
+    ['second spaced launch', source => source + '\nchromium . launch ({});\n'],
+    ['custom executable', source => source.replace('timeout:30000', "timeout:30000, executablePath:'/tmp/browser'")],
+    ['custom browser flags', source => source.replace('timeout:30000', "timeout:30000, args:['--no-sandbox']")],
+    ['removed default flags', source => source.replace('timeout:30000', 'timeout:30000, ignoreDefaultArgs:true')]
+  ];
+  for (const [name, mutate] of mutations) await t.test(name, () => {
+    const changed = mutate(smoke);
+    assert.notEqual(changed, smoke, 'mutation must change the source');
+    assert.throws(() => assertScenarioBrowserLaunch(changed));
+  });
 });

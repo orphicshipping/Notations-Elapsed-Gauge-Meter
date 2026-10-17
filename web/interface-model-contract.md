@@ -26,3 +26,8 @@
 - Acceptance: Node fixture recomputation, browser content-identity failure cases,
   DOM navigation/text rendering, static isolation/CSP/build checks, full existing
   test suite and existing browser smoke where the environment permits it.
+- The dedicated scenario smoke uses the CI runner's installed Chrome channel,
+  matching the existing browser smoke, with headless mode and Chromium sandboxing
+  explicitly enabled. Playwright tooling is pinned in CI; the installed Chrome
+  version is not pinned and its actual version and channel are logged for each
+  run. A launch failure fails the smoke without a fallback or sandbox relaxation.
