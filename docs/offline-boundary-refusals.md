@@ -18,14 +18,17 @@ For a supplied statement, both public `decideReading` entry paths (the pure
 `uncertainty-core.mjs` export and the `scientific-v2.mjs` re-export) now require
 these computed values to be finite before returning a decision:
 
-1. `U = k * u`. Otherwise they throw a `TypeError` with the exact message
+1. `U = k * u`. Otherwise they throw `ScientificArithmeticRefusal` (a
+   `TypeError` subclass) with the exact message
    `Invalid scientific evidence: expanded uncertainty k * u must be finite`.
 2. `lo = value - U` and `hi = value + U`. If either is non-finite, they throw a
-   `TypeError` with the exact message
+   `ScientificArithmeticRefusal` with the exact message
    `Invalid scientific evidence: uncertainty interval endpoints value +/- U must be finite`.
 
-This follows the module's existing throwing validation boundary. It introduces
-no new scientific reason code or error code. `summarizeSourceV2` propagates that
+This follows the module's existing throwing validation boundary. The exported
+exception has name `ScientificArithmeticRefusal` and tooling-only code
+`SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE`. That code is not a scientific decision
+reason and is not added to any scientific registry. `summarizeSourceV2` propagates that
 exception when an eligible reading needs unrepresentable arithmetic; the Node
 `analyzeV2` adapter likewise throws at the top level and returns no report or
 partial report. A caller must catch the exception as an analysis refusal. There
@@ -63,6 +66,39 @@ After the guards, the uncertainty, overflow and /2 eligibility suites passed
 overflowing input, proving that report hashing does not begin. The source
 acceptance, direct APIs, pure summary, Node adapter, finite controls,
 not-supplied controls and existing ineligible-reading records are covered.
+
+
+## Supported safe caller path
+
+The Node adapter `scientific-v2.mjs` exports `analyzeV2Result(rawText)` as the
+supported caller path for a bounded structured arithmetic refusal. Its frozen
+result uses the separate tooling schema `microgauge-analysis-result/1`:
+
+- Success: `{schema: 'microgauge-analysis-result/1', status: 'SUCCESS',
+  actionable: false, report: <the unchanged analyzeV2 report>}`.
+- Arithmetic refusal: `{schema: 'microgauge-analysis-result/1', status: 'REFUSED',
+  actionable: false, refusal: {code: 'SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE',
+  message: <one of the fixed arithmetic messages above>}}`.
+
+The refusal variant has **no report property**, partial report or decision
+record. Success means analysis completed, even if its scientific report contains
+REFUSED frames. The report itself, including its hash, is byte-for-byte identical
+to `analyzeV2(rawText)`. Neither result is actionable.
+
+The wrapper catches only `instanceof ScientificArithmeticRefusal`. Malformed
+sources keep their existing validation/parsing exception behavior: for example,
+wrong document shape throws `TypeError` and malformed JSON can throw
+`SyntaxError`. Unexpected implementation errors propagate unchanged, even if an
+unrelated error copies the refusal's name and code. This is not a general
+exception-swallowing API. Existing `analyzeV2` callers retain throwing semantics;
+callers needing structured arithmetic refusal must use `analyzeV2Result`.
+
+Tests of the new class and wrapper first failed 8/11 overflow cases. With the
+implementation, uncertainty, overflow, /2 eligibility and binding tests pass
+42/42. Exact success/report/hash identity, both overflow categories, no report on
+refusal, ineligible successful analysis, malformed input and unrelated/lookalike
+exceptions are covered. Both analyzer entry paths are checked to begin only the
+input hash, never report hashing, on arithmetic refusal.
 
 ## Draft diagnostic ordering and parser-depth boundary
 

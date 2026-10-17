@@ -5,6 +5,7 @@ import {syncBuiltinESMExports} from 'node:module';
 import {demoEvidence} from '../src/evidence.mjs';
 import {parseSourceV2, summarizeSourceV2, decideReading as decideCore} from '../src/uncertainty-core.mjs';
 import {analyzeV2, ingestV2, decideReading, SCHEMA_V2} from '../src/scientific-v2.mjs';
+import * as publicV2 from '../src/scientific-v2.mjs';
 
 const supplied = (u, k) => ({state: 'supplied', standardUncertainty: u, coverageFactor: k, source: 'Invented boundary fixture'});
 const source = (value, statement) => {
@@ -32,15 +33,18 @@ for (const {name, value, statement, message} of overflowCases) {
     assert.ok(Object.isFrozen(parsed) && Object.isFrozen(ingested));
     // Both public decision entry paths and the unhashed summary must refuse;
     // no record carrying Infinity may escape to a caller or the report encoder.
-    for (const decide of [decideCore, decideReading]) assert.throws(() => decide(value, statement), {name: 'TypeError', message});
-    assert.throws(() => summarizeSourceV2(parsed, ingested.sha256), {name: 'TypeError', message});
+    for (const decide of [decideCore, decideReading]) assert.throws(() => decide(value, statement), {name: 'ScientificArithmeticRefusal', code: 'SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE', message});
+    assert.throws(() => summarizeSourceV2(parsed, ingested.sha256), {name: 'ScientificArithmeticRefusal', code: 'SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE', message});
     const spy = t.mock.method(crypto, 'createHash');
     syncBuiltinESMExports();
     try {
-      assert.throws(() => analyzeV2(raw), {name: 'TypeError', message});
+      assert.throws(() => analyzeV2(raw), {name: 'ScientificArithmeticRefusal', code: 'SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE', message});
       // Exactly one hash is the source identity. The old failure reached a
       // second createHash call inside contentSHA256 and then canonicalJSON.
       assert.equal(spy.mock.callCount(), 1, 'Report hashing must not begin');
+      spy.mock.resetCalls();
+      assert.equal(publicV2.analyzeV2Result(raw).status, 'REFUSED');
+      assert.equal(spy.mock.callCount(), 1, 'The safe wrapper must not begin report hashing');
     } finally {spy.mock.restore(); syncBuiltinESMExports();}
   });
 }
@@ -49,7 +53,7 @@ test('/2 direct decision also refuses a non-finite lower endpoint', () => {
   const value = -Number.MAX_VALUE / 2, statement = supplied(Number.MAX_VALUE / 2, 1.9);
   assert.ok(Number.isFinite(statement.standardUncertainty * statement.coverageFactor));
   assert.equal(value - statement.standardUncertainty * statement.coverageFactor, -Infinity);
-  assert.throws(() => decideReading(value, statement), {name: 'TypeError', message: ENDPOINT});
+  assert.throws(() => decideReading(value, statement), {name: 'ScientificArithmeticRefusal', code: 'SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE', message: ENDPOINT});
 });
 
 test('/2 finite binary64 boundaries and unchanged k range remain reportable', () => {
@@ -101,4 +105,66 @@ test('/2 extreme finite values without supplied uncertainty stay indeterminate',
   assert.equal(report.frames[0].decision, 'INDETERMINATE');
   assert.equal(report.frames[0].readings[0].expandedUncertainty, null);
   assert.equal(report.frames[0].readings[0].interval, null);
+});
+
+
+test('/2 safe wrapper returns the exact successful report and remains non-actionable', () => {
+  assert.equal(typeof publicV2.analyzeV2Result, 'function');
+  for (const [value, statement] of [[40, supplied(1, 1.9)], [Number.MAX_VALUE, {state: 'not-supplied'}],
+    [Number.MAX_VALUE / 2, supplied(Number.MAX_VALUE / 2, 1)]]) {
+    const raw = JSON.stringify(source(value, statement)), expected = analyzeV2(raw);
+    const result = publicV2.analyzeV2Result(raw);
+    assert.deepEqual(result, {schema: 'microgauge-analysis-result/1', status: 'SUCCESS', actionable: false, report: expected});
+    assert.equal(result.report.reportSha256, expected.reportSha256);
+    assert.ok(Object.isFrozen(result) && Object.isFrozen(result.report));
+  }
+});
+
+test('/2 safe wrapper returns bounded arithmetic refusals with no report', () => {
+  assert.equal(typeof publicV2.analyzeV2Result, 'function');
+  assert.equal(typeof publicV2.ScientificArithmeticRefusal, 'function');
+  for (const {value, statement, message} of overflowCases) {
+    const raw = JSON.stringify(source(value, statement));
+    assert.throws(() => analyzeV2(raw), error => {
+      assert.ok(error instanceof TypeError);
+      assert.ok(error instanceof publicV2.ScientificArithmeticRefusal);
+      return true;
+    });
+    const result = publicV2.analyzeV2Result(raw);
+    assert.deepEqual(result, {schema: 'microgauge-analysis-result/1', status: 'REFUSED', actionable: false,
+      refusal: {code: 'SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE', message}});
+    assert.equal(Object.hasOwn(result, 'report'), false);
+    assert.ok(Object.isFrozen(result) && Object.isFrozen(result.refusal));
+  }
+});
+
+test('/2 safe wrapper distinguishes successful ineligible reports from arithmetic refusal', () => {
+  assert.equal(typeof publicV2.analyzeV2Result, 'function');
+  for (const {value, statement} of overflowCases) {
+    const doc = source(value, statement); doc.evidence.frames[0].readings[0].status = 'failed';
+    const raw = JSON.stringify(doc), result = publicV2.analyzeV2Result(raw);
+    assert.equal(result.status, 'SUCCESS');
+    assert.equal(result.actionable, false);
+    assert.equal(result.report.frames[0].decision, 'REFUSED');
+    assert.deepEqual(result.report, analyzeV2(raw));
+  }
+});
+
+test('/2 safe wrapper does not mask malformed input or unrelated implementation errors', t => {
+  assert.equal(typeof publicV2.analyzeV2Result, 'function');
+  for (const raw of ['null', '{}', '{']) {
+    let expected;
+    try {analyzeV2(raw);} catch (error) {expected = error;}
+    assert.ok(expected);
+    assert.throws(() => publicV2.analyzeV2Result(raw), {name: expected.name, message: expected.message});
+  }
+  let failure;
+  const spy = t.mock.method(crypto, 'createHash', () => {throw failure;});
+  syncBuiltinESMExports();
+  try {
+    for (failure of [new TypeError('Unrelated implementation failure'),
+      Object.assign(new TypeError('Lookalike error is not the typed refusal'), {name: 'ScientificArithmeticRefusal', code: 'SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE'})]) {
+      assert.throws(() => publicV2.analyzeV2Result(JSON.stringify(source(40, supplied(1, 2)))), error => error === failure);
+    }
+  } finally {spy.mock.restore(); syncBuiltinESMExports();}
 });
