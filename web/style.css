@@ -134,7 +134,11 @@ h3{font-size:var(--fs-h3)}
 .copy{margin-top:var(--space-3)}
 main#workbench{padding:0 var(--space-3) var(--space-3)}
 .principal-switcher{top:64px}
+/* The full project name can wrap without overlapping the synthetic banner. */
 .ews-title{height:auto}
+.ews-title .stripe{height:auto;min-height:30px}
+.ews-title h1{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ews-title .simulation{position:static;margin-top:8px}
 button,.hex,#panel-signals nav a,.principal-tabs [role=tab],.setup-modes>button,.evidence-workspace button,.settings-trigger button,.channel-time button,.dialog-head button,.buttons button{background:transparent;border:1px solid var(--border);padding:8px 16px;font-family:var(--font-text);font-size:13px;font-weight:400;line-height:1.2;letter-spacing:.08em;text-transform:uppercase;color:var(--text);min-height:44px;border-radius:0;box-shadow:none}
 button:hover,.hex:hover,#panel-signals nav a:hover,.principal-tabs [role=tab]:hover,.setup-modes>button:hover,.evidence-workspace button:hover,.channel-time button:hover,.dialog-head button:hover,.buttons button:hover{background:transparent;border-color:var(--accent);color:var(--accent)}
 #run,#setup-apply{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}

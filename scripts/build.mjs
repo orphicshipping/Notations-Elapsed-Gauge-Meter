@@ -15,7 +15,7 @@ export const WEB_FILES = Object.freeze([
 ]);
 export const BROWSER_FILES = Object.freeze(['browser.mjs', 'scientific-core.mjs', 'evidence.mjs', 'procedure.mjs', 'canonical-json.mjs', 'demo-fixtures.mjs', 'setup-profile.mjs']);
 const MARKER = 'microgauge-generated-static-output/1\n';
-const ROOT_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'"><meta http-equiv="refresh" content="0; url=./web/"><title>MicroGauge offline evidence demo</title></head><body><p><a href="./web/">Open the MicroGauge offline evidence demo</a></p><p>Synthetic examples. Local file analysis. No hardware access.</p></body></html>\n';
+const ROOT_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'"><meta http-equiv="refresh" content="0; url=./web/"><title>Notations-Elapsed-Gauge-Meter offline research demo</title></head><body><p><a href="./web/">Open the Notations-Elapsed-Gauge-Meter offline research demo</a></p><p>Synthetic examples. Local file analysis. No hardware access.</p></body></html>\n';
 
 export function renderSourceLink({revision = null, dirty = false} = {}) {
   if (typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision))

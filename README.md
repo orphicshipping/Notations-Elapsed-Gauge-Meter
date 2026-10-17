@@ -1,47 +1,109 @@
-# Notations-Turing-MicroGauge
+# Notations-Elapsed-Gauge-Meter
 
-Current delivered increment
+## Purpose: affordable optimization research
 
-An offline temperature-evidence backend, synthetic browser workbench, and an
-explicitly invented interface-model research harness. The
-Node/CLI and browser `microgauge-scientific/1` paths preserve and summarize supplied
-evidence. A separate Node API handles `/2` uncertainty statements; the shipped
-browser workbench and CLI do not accept `/2`. Results are descriptive and
-non-actionable, and provenance and qualification remain unverified assertions.
+Notations-Elapsed-Gauge-Meter supports affordable optimization research with
+separately acquired, interchangeable inexpensive or used GPUs. The goal is to make research questions,
+proposed experiments and comparative evidence explicit and reproducible. Data,
+diagnostics and traceable measurements support that work; the system also has a
+generative role, producing proposed experiments, synthetic traces and hypotheses
+for review. No particular GPU model, purchase, budget or optimization outcome is
+assumed. See [the research plan](docs/research-plan.md).
 
-The new Node-only research harness parses a versioned synthetic command protocol,
-simulates bounded buffers and a FIFO copy queue, and analyzes its trace using
-state hashes, byte counts and supplied logical ticks. Deterministic generation,
-malformed-input fuzzing and signature-preserving failure minimization operate on
-that model. These are software-model measurements and forensic reconstruction;
-they do not establish behavior of the installed GPU or any real driver interface.
-Live hardware collection and qualification are unavailable.
+The project name describes the research direction. Current interface ticks are
+supplied logical ticks, not physical processing-time measurements. Existing `microgauge-*`
+schema/protocol identifiers, file paths and repository source links remain stable
+for compatibility; the project rename does not change their meaning or versions.
 
-Research boundaries and remaining acquisition work
+## Current delivered capabilities
 
-- Inspect public source or a private driver copy without loading it.
-- Bind a documented real interface or capture format to an independently reviewed acquisition contract.
-- Distinguish bugs in actual code from failures in our model. A model is not a firmware emulator.
-- Keep hardware access absent from the default backend.
+- **Research studies:** a versioned Node-only JSON contract and CLI generate
+  seeded, non-executable batch-size proposals and synthetic model traces, validate
+  supplied study records, and describe per-record work/time/energy ratios.
+  Generated plans contain no observations. Comparisons, rankings and optimization
+  claims are explicitly unsupported.
+- **Offline evidence and diagnostics:** the Node/CLI and browser
+  `microgauge-scientific/1` paths preserve supplied temperature evidence and
+  produce validation-gated descriptive summaries. A separate Node API handles
+  `/2` uncertainty statements; the shipped browser workbench and CLI do not
+  accept `/2`.
+- **Synthetic interface research:** a Node harness parses a versioned invented
+  command protocol, simulates bounded buffers and a FIFO copy queue, and analyzes
+  state hashes, byte counts and supplied logical ticks. Seeded generation,
+  malformed-input fuzzing and signature-preserving failure minimization exercise
+  that model. An optional Rust implementation supports independent parity checks.
+- **Browser workbench:** synthetic Gauge and GPU Setup panels, offline Evidence
+  import/export, and a read-only precomputed Interface Model walkthrough make
+  those distinct paths inspectable.
 
-Boundaries
+These tools support research preparation and reproducible offline analysis.
+Synthetic results measure software-model behavior, not an installed GPU or real
+driver. Supplied provenance, qualification and any claim of observed origin remain
+unverified assertions. Live hardware collection and qualification are unavailable;
+no result establishes an optimization gain or statistical significance.
 
-The working NVIDIA driver stays unchanged. No live kernel attachment, elevation, driver loading, firmware flashing, security-setting changes or hardware fuzzing. Private captures and proprietary binaries remain private. Public examples should use synthetic or appropriately licensed material.
+## Research boundaries
 
-Hardware 
+Proposed trials and hypotheses are reviewable descriptions, not executable
+workloads or permission to operate a device. Public examples use synthetic or
+appropriately licensed material; private captures and proprietary binaries stay
+private. Public source or a private driver copy can be inspected without loading
+it. Binding a documented real interface or capture format requires a separately
+reviewed acquisition contract and evidence that distinguishes actual-code defects
+from failures in an invented model. The model is not a firmware emulator.
 
-The subject device is an RTX 2080 Super Max-Q, Turing, on Windows 11. It owns an HDMI display. Do not substitute desktop RTX 2080 assumptions or infer Linux driver behaviour applies. NVIDIA’s open GPU kernel modules target Linux, not the installed Windows driver.
+Hardware access stays absent from the default backend. The working NVIDIA driver
+stays unchanged. This increment adds no live collector, GPU workload execution,
+kernel attachment, elevation, driver loading, firmware flashing, security-setting
+changes or hardware fuzzing.
 
-Related work
+## Hardware context
+
+The earlier device context was an RTX 2080 Super Max-Q, Turing, on Windows 11,
+with an HDMI display. That laptop context does not define every future study of
+separately acquired cards, and interchangeability in the research plan makes no
+claim about that laptop GPU's removability. Each future study must document its
+actual card, host, software environment and acquisition method. Desktop RTX 2080
+assumptions and Linux driver behavior cannot be transferred to the earlier device;
+NVIDIA's open GPU kernel modules target Linux, not its installed Windows driver.
+
+## Related work
 
 - BSOD: https://github.com/0xf4b1/bsod-kernel-fuzzing
 - Moneta: https://github.com/yonsei-sslab/moneta
 - Red4Sec TuringMachine: https://github.com/Red4Sec/TuringMachine — a general .NET fuzzing framework, not NVIDIA Turing firmware tooling.
   Do not claim public GPU fuzzers are absent or promise protection from bricking on real hardware.
 
-Repository status
+## Offline research-study workflow
 
-The repository contains an offline scientific backend, synthetic Gauge, GPU Setup and Evidence workbench, and a default Node synthetic interface research harness with an optional Rust kernel, with local regression tests and pull-request Chromium validation. Live hardware collection and qualification are unavailable.
+The study workflow keeps proposed conditions, supplied observations and synthetic
+traces separate. With installed Node.js 22+, from the repository root:
+
+```sh
+node src/research-study-cli.mjs generate --seed 7 --count 4 > study.json
+node src/research-study-cli.mjs validate study.json
+node src/research-study-cli.mjs analyze study.json > study-report.json
+node src/research-study-cli.mjs trace study.json --candidate candidate1 > trace.json
+node src/offline-research-cli.mjs analyze trace.json > trace-report.json
+```
+
+Shell redirection creates the files shown; the CLI itself writes only stdout and
+stderr. The generated study contains proposals and an empty observations array.
+Its synthetic trace exercises the existing invented interface model, with no
+mapping from proposed batch size to a GPU workload or physical elapsed time.
+
+For supported caller-supplied observations, analysis reports work per second,
+joules per work unit and average power only when their required inputs, declared
+scopes and arithmetic permit it. Missing inputs remain unknown. Timing basis,
+energy boundary, replay origin and claimed acquisition cost remain explicit;
+cost is retained as context and never used to score a device. Successful schema
+validation or analysis does not verify observed provenance or qualify a physical
+measurement. The report explicitly refuses cross-record comparisons.
+
+See [the study format, API and interpretation guide](docs/research-plan.md#offline-study-format-and-api)
+and [the exact study contract](spec/research-study-1.md).
+This new study contract is separate from the temperature-evidence `/1`,
+uncertainty `/2`, simulated-interface and native-kernel contracts below.
 
 ## Offline scientific backend
 
@@ -57,7 +119,8 @@ for those inputs; successful report bytes are unchanged. See
 [the boundary contract](docs/offline-boundary-refusals.md). Tests and historical CI
 establish only their recorded scope and revision, not measurement qualification.
 
-Run `npm test` or analyze an existing envelope with
+Run `node --test tests/*.test.mjs web/tests/*.test.mjs web/tests/*.test.cjs` or
+analyze an existing envelope with
 `node src/cli.mjs /path/to/scientific-envelope.json` (Node.js 22+).
 
 ## Offline interface research workflow
@@ -113,7 +176,7 @@ software kernel, not a native GPU decoder, driver or hardware test.
 
 ## Presentable offline demo
 
-Build the self-contained browser demo with `npm run build` (Node.js 22+; no
+Build the self-contained browser demo with `node scripts/build.mjs` (Node.js 22+; no
 installation step). Serve the generated `public/` directory with a static HTTP
 server and open `/web/` on localhost or HTTPS. The root page links there too.
 The browser workbench offers five invented scenarios, exact local-file import and
@@ -121,8 +184,8 @@ export, per-frame refusal explanations, full-record summaries, and separate inpu
 procedure and report identities. Selected files stay in browser memory; there is
 no upload service, live collector, local persistence or hardware authorization.
 
-`npm test` runs backend, browser-adapter and UI regression tests. Pull-request CI
-also exercises the built demo in Chromium on loopback. See
+The Node test command above runs backend, browser-adapter and UI regression tests.
+Pull-request CI also exercises the built demo in Chromium on loopback. See
 [the browser integration and regression contract](docs/SCIENTIFIC-BACKEND.md#browser-integration-and-regression-contract)
 for precise scope and limitations. Original synthetic charts remain explicitly
 separate from imported evidence and do not imply physical energy measurements.
