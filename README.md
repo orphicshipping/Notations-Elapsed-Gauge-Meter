@@ -17,7 +17,7 @@ that model. These are software-model measurements and forensic reconstruction;
 they do not establish behavior of the installed GPU or any real driver interface.
 Live hardware collection and qualification are unavailable.
 
-Research boundaries and remaining native work
+Research boundaries and remaining acquisition work
 
 - Inspect public source or a private driver copy without loading it.
 - Bind a documented real interface or capture format to an independently reviewed acquisition contract.
@@ -41,7 +41,7 @@ Related work
 
 Repository status
 
-The repository contains an offline scientific backend, synthetic Gauge, GPU Setup and Evidence workbench, and a Node-only synthetic interface research harness, with local regression tests and pull-request Chromium validation. Live hardware collection and qualification are unavailable.
+The repository contains an offline scientific backend, synthetic Gauge, GPU Setup and Evidence workbench, and a default Node synthetic interface research harness with an optional Rust kernel, with local regression tests and pull-request Chromium validation. Live hardware collection and qualification are unavailable.
 
 ## Offline scientific backend
 
@@ -84,6 +84,33 @@ Zero unexpected failures is a bounded test result, not a general crash-freedom o
 real-driver coverage claim. Input, model, state and report hashes support replay
 and comparison but do not authenticate hardware provenance.
 
+## Optional offline Rust kernel
+
+An optional, dependency-free Rust sidecar independently implements the same
+invented model, seeded generation, fuzz recipes and deletion minimizer. It accepts
+one bounded, versioned stdin request and returns data on stdout. The Node adapter
+validates the response as untrusted data and compares complete results with the
+Node reference before producing a non-actionable verification record. Exact
+request, response, binary, source and model identities remain Node-owned.
+
+The ordinary Node tests and static build require no native toolchain or binary.
+To exercise the optional path with an already installed Rust 1.85.0 toolchain:
+
+```sh
+cargo test --locked --offline --manifest-path native/Cargo.toml
+node scripts/build-native-kernel.mjs
+node tests/native-kernel-parity.mjs
+node src/native-research-cli.mjs --help
+```
+
+The native CLI requires an explicit reviewed binary path and SHA-256; it never
+downloads, installs or builds implicitly. See [the wire contract](spec/native-kernel-1.md)
+and [native workflow](docs/native-kernel-workflow.md) for resource limits, failure
+classes, exact provenance and reproduction. Content hashes are not signatures or
+proof that an executable is trustworthy. The subprocess boundary is not an OS
+sandbox; use only a trusted build of the reviewed source. This is a synthetic
+software kernel, not a native GPU decoder, driver or hardware test.
+
 ## Presentable offline demo
 
 Build the self-contained browser demo with `npm run build` (Node.js 22+; no
@@ -100,6 +127,11 @@ also exercises the built demo in Chromium on loopback. See
 for precise scope and limitations. Original synthetic charts remain explicitly
 separate from imported evidence and do not imply physical energy measurements.
 
+The workbench footer also links to a read-only **Interface Model** scenario at
+`/web/interface-model.html`. It verifies bundled content identities, then displays
+an invented trace, accepted/refused transitions and precomputed states. It never
+calls the native kernel or performs live simulation or acquisition in the browser.
+
 Vercel configuration builds `public/` without installing application dependencies.
 A feature-branch push may cause a preview through an existing repository connection;
 this repository does not change deployment protection, custom domains or production
@@ -109,7 +141,7 @@ promotion settings. A hosting READY state is not a scientific validation result.
 
 The built footer exposes the project source revision and packaged project/font/Three.js licences independently of unavailable storefront navigation. Local modified builds identify their base revision and disclose local modifications. If no readable Git revision and worktree status are available, the footer says so. A revision link is not a release tag and does not fulfil the EXT §5 tagged-release source-link gate; that gate remains open until an authorized release tag exists.
 
-[CI run 38701038900](https://github.com/notationsystems/Notations-MicroGauge-Demo/actions/runs/38701038900) passed offline and Chromium checks for `ff461bfff0236807a2436e7049e3338a0fccd7d0`, whose tree matches merged `7d85772a9f7013cea286807145d9cc111f983c2c`. This is historical evidence, not a test result for subsequent edits. CI retains ten allowlisted synthetic PNG screenshots for one day; no private inputs or browser traces are uploaded.
+[CI run 38701038900](https://github.com/notationsystems/Notations-MicroGauge-Demo/actions/runs/38701038900) passed offline and Chromium checks for `ff461bfff0236807a2436e7049e3338a0fccd7d0`, whose tree matches merged `7d85772a9f7013cea286807145d9cc111f983c2c`. This is historical evidence, not a test result for subsequent edits. CI retains twelve allowlisted synthetic PNG screenshots for one day; no private inputs or browser traces are uploaded.
 
 Historical documentation gap: the original uncertainty-core comment cited
 `PRIORITY1.md`, which is absent from this repository. The comment now states the

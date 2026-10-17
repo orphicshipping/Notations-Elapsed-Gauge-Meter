@@ -34,6 +34,35 @@ jobs:
       - name: Check patch whitespace
         run: git diff --check HEAD^ HEAD
 
+  optional-native-tests:
+    name: Optional offline Rust kernel (1.85.0)
+    # Independent of the zero-native-dependency Node/browser gates.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out proposed changes
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Set up tested Node.js version
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Verify official pinned Rust release and install minimal toolchain
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' https://static.rust-lang.org/dist/channel-rust-1.85.0.toml -o "$RUNNER_TEMP/rust-1.85.0.toml"
+          printf '%s  %s\n' '009e8b5ff43f12bf644b5e5b9fd89f96453072062a450c623882f64e85405da5' "$RUNNER_TEMP/rust-1.85.0.toml" | sha256sum --check -
+          rustup toolchain install 1.85.0 --profile minimal --no-self-update
+          rustup run 1.85.0 rustc --version --verbose
+          rustup run 1.85.0 cargo --version
+      - name: Run dependency-free native unit tests
+        run: RUSTUP_TOOLCHAIN=1.85.0 CARGO_NET_OFFLINE=true cargo test --locked --offline --manifest-path native/Cargo.toml
+      - name: Build optional kernel and record local content identities
+        run: RUSTUP_TOOLCHAIN=1.85.0 CARGO_NET_OFFLINE=true node scripts/build-native-kernel.mjs
+      - name: Verify native parity and bounded untrusted boundary
+        run: node tests/native-kernel-parity.mjs
+
   browser-tests:
     name: Chromium offline demo regression
     needs: offline-tests
@@ -57,6 +86,7 @@ jobs:
         run: |
           npm run build
           GAUGE_ARTIFACT_DIR="$RUNNER_TEMP/microgauge-screenshots" NODE_PATH="$RUNNER_TEMP/microgauge-browser-qa/node_modules" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/microgauge-browser-binaries" node scripts/browser-smoke.cjs
+          GAUGE_ARTIFACT_DIR="$RUNNER_TEMP/microgauge-screenshots" NODE_PATH="$RUNNER_TEMP/microgauge-browser-qa/node_modules" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/microgauge-browser-binaries" node scripts/interface-model-browser-smoke.cjs
       - name: Measure bounded synthetic P2 stages in Chromium
         run: |
           NODE_PATH="$RUNNER_TEMP/microgauge-browser-qa/node_modules" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/microgauge-browser-binaries" node scripts/bench-chromium.cjs > "$RUNNER_TEMP/p2-chromium.json"
@@ -88,3 +118,5 @@ jobs:
             ${{ runner.temp }}/microgauge-screenshots/microgauge-layout-375.png
             ${{ runner.temp }}/microgauge-screenshots/microgauge-layout-768.png
             ${{ runner.temp }}/microgauge-screenshots/microgauge-layout-1440.png
+            ${{ runner.temp }}/microgauge-screenshots/interface-model-375.png
+            ${{ runner.temp }}/microgauge-screenshots/interface-model-1440.png
