@@ -28,11 +28,33 @@ it is never part of the static build or a source commit.
 
 The build creates `native/target/native-build-identity.json`. It records the exact
 binary byte hash/size, sorted source-file byte hashes and their canonical tree
-hash, protocol/model identity, tool versions, command, and a hash of the receipt.
+hash, protocol/model identity, PATH tool-version probes, command, and a hash of the receipt.
 Native source identity covers `native/` excluding only generated `target/` and
 `.gitignore`, plus the native and model specifications. Source-file symlinks are
-refused. The receipt asserts an observed local build; it is not a signature,
-proof of reproducible compilation, or proof that a binary implements that source.
+refused. The receipt asserts an observed local build and content identity; it is
+not an authenticated toolchain, hermetic/reproducible compilation proof, signature,
+or proof that a binary implements that source.
+
+The existing `tools.rustc` and `tools.cargo` strings are only the output of the
+PATH-resolved version probes. The additive `toolchainObservation.pathVersionProbes`
+field labels those receipt fields explicitly. Cargo may select a different
+compiler/frontend through inherited environment or Cargo configuration, and a
+wrapper may select another compiler. The effective compiler/frontend is
+`unverified`; the wrapper chain, Cargo configuration and build flags are
+`uninspected`. This remains true when no listed environment variable is present.
+The source identity does not cover configuration or toolchain-selection files
+outside its listed files, nor establish effective target/profile/linker overrides
+or the compiler chain.
+
+`toolchainObservation.environmentPresence` contains only booleans for `RUSTC`,
+`RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER`, `RUSTUP_TOOLCHAIN`, `RUSTFLAGS` and
+`CARGO_ENCODED_RUSTFLAGS`. Present-but-empty variables count as present. This
+bounded list is not a complete inventory or proof that an override was effective;
+environment values, private paths and credentials are not copied into this
+metadata. No additional executable or override-wrapper probe is added for
+metadata, and the build script does not change Cargo's compiler selection,
+neutralize inherited configuration or sanitize build flags. Review those inputs
+separately before building.
 
 The separate compiled-native gate requires the receipt and binary, verifies the
 current source identity and binary identity, and runs actual differential and
@@ -133,7 +155,8 @@ Node-owned result plus non-actionable synthetic scope flags and exact
 request/response/binary byte identities. It also records exact Node reference
 source hashes (adapter, model, harness and hashing/parser dependencies), request
 configuration, exit code, bounded stderr identity and timeout. The separate build
-receipt identifies native source/toolchain when that observed build is used.
+receipt identifies the native source and PATH version probes when that observed
+build is used, with the toolchain limitations above.
 Response bytes are hashed before parsing; the canonical source/model hashes use
 `microgauge-json-v1`. These are content identities, not origin authentication.
 
@@ -166,6 +189,9 @@ code failure is exit 2. An ordinary model refusal still exits 0 with the explici
 classification. No output is promoted into hardware qualification, physical
 measurements, safety approval or driver-defect findings.
 
+`tests/native-build-identity.test.mjs` uses test-local process interception and isolated
+environment fixtures to check receipt scope, unchanged build arguments/environment,
+and omission of override values. It invokes no real compiler or override wrapper.
 `tests/native-kernel.test.mjs` always runs under `npm test` with Node-only fake
 outputs/process fixtures. It covers hostile output, exact identity/semantics,
 resource/timeout/descendant handling and CLI refusal. It is not evidence that Rust

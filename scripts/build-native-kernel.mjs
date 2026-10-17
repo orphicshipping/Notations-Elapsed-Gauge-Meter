@@ -51,7 +51,11 @@ export async function buildNativeKernel() {
   const binary = await readFile(join(root, binaryPath));
   const body = {schema: 'microgauge-native-build/1', protocol: 'microgauge-native-request/1', modelRevision: NATIVE_MODEL_REVISION,
     binaryPath, binarySha256: sha(binary), binaryBytes: binary.length, nativeSource, tools: {rustc, cargo}, command: ['cargo', ...args],
-    notice: 'Observed offline local build and content identities; not a reproducible-build proof, signature, binary authentication, hardware qualification or OS sandbox.'};
+    toolchainObservation: {pathVersionProbes: ['tools.rustc', 'tools.cargo'], effectiveCompilerFrontend: 'unverified',
+      wrapperChain: 'uninspected', cargoConfiguration: 'uninspected', buildFlags: 'uninspected',
+      environmentPresence: Object.fromEntries(['RUSTC', 'RUSTC_WRAPPER', 'RUSTC_WORKSPACE_WRAPPER', 'RUSTUP_TOOLCHAIN', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS']
+        .map(name => [name, Object.hasOwn(process.env, name)]))},
+    notice: 'Observed offline local build and content identities; not an authenticated toolchain, hermetic or reproducible-build proof, signature, binary authentication, hardware qualification or OS sandbox.'};
   const manifest = {...body, receiptSha256: contentSHA256(body)};
   await mkdir(join(root, 'native/target'), {recursive: true});
   await writeFile(join(root, 'native/target/native-build-identity.json'), JSON.stringify(manifest, null, 2) + '\n', {flag: 'w'});
