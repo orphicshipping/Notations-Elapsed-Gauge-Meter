@@ -90,7 +90,7 @@ test('candidate branch disables Vercel auto-deployment explicitly', async () => 
   assert.deepEqual(config.git.deploymentEnabled, {'work/test-offline-gpu-setup': false, 'work/review-p1-reconciliation': false});
 });
 
-test('CI artifacts are restricted to ten synthetic PNGs with one-day retention', async () => {
+test('CI artifacts are restricted to twelve synthetic PNGs with one-day retention', async () => {
   const workflow = await readFile(new URL('../.github/workflows/scientific-backend.yml', import.meta.url), 'utf8');
   assert.match(workflow, /actions\/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02/);
   assert.equal((workflow.match(/actions\/upload-artifact@/g)||[]).length, 2);
@@ -99,8 +99,26 @@ test('CI artifacts are restricted to ten synthetic PNGs with one-day retention',
   assert.match(workflow, /GAUGE_ARTIFACT_DIR="\$RUNNER_TEMP\/microgauge-screenshots"/);
   const paths = workflow.split('          name: synthetic-ui-screenshots\n')[1].split('          path: |\n')[1].trim().split('\n').map(line=>line.trim());
   const names = [375,1440].flatMap(width=>['setup','signals','evidence'].map(key=>`microgauge-tabs-${key}-${width}.png`))
-    .concat([320,375,768,1440].map(width=>`microgauge-layout-${width}.png`));
+    .concat([320,375,768,1440].map(width=>`microgauge-layout-${width}.png`))
+    .concat([375,1440].map(width=>`interface-model-${width}.png`));
   assert.deepEqual(paths, names.map(name=>'${{ runner.temp }}/microgauge-screenshots/'+name));
+});
+
+test('optional Rust job is independent, pinned and registry-offline without weakening existing gates', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/scientific-backend.yml', import.meta.url), 'utf8');
+  const native = workflow.split('  optional-native-tests:\n')[1].split('  browser-tests:\n')[0];
+  assert.match(native, /runs-on: ubuntu-24\.04/);
+  assert.match(native, /timeout-minutes: 5/);
+  assert.doesNotMatch(native, /needs:|continue-on-error|secrets\.|contents: write|pull_request_target|self-hosted/);
+  assert.match(native, /https:\/\/static\.rust-lang\.org\/dist\/channel-rust-1\.85\.0\.toml/);
+  assert.match(native, /009e8b5ff43f12bf644b5e5b9fd89f96453072062a450c623882f64e85405da5/);
+  assert.match(native, /sha256sum --check -/);
+  assert.match(native, /rustup toolchain install 1\.85\.0 --profile minimal --no-self-update/);
+  assert.match(native, /RUSTUP_TOOLCHAIN=1\.85\.0 CARGO_NET_OFFLINE=true cargo test --locked --offline --manifest-path native\/Cargo\.toml/);
+  assert.match(native, /RUSTUP_TOOLCHAIN=1\.85\.0 CARGO_NET_OFFLINE=true node scripts\/build-native-kernel\.mjs/);
+  assert.match(native, /node tests\/native-kernel-parity\.mjs/);
+  assert.match(workflow, /node scripts\/interface-model-browser-smoke\.cjs/);
+  assert.match(workflow, /browser-tests:\n    name: Chromium offline demo regression\n    needs: offline-tests/);
 });
 
 test('static build writes an exact source revision and honest unknown fallback', async () => {

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MicroGauge / Synthetic Interface Model</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="interface-model.css">
+<script type="module" src="interface-model.mjs"></script>
+</head>
+<body>
+<a class="skip-link" href="#interface-main">Skip to Interface Model</a>
+<header><a href="./">← MicroGauge workbench</a><p>NOTATION / SYSTEMS</p></header>
+<main id="interface-main">
+<p class="eyebrow">SYNTHETIC · PRECOMPUTED · NON-ACTIONABLE</p>
+<h1>Interface Model</h1>
+<p class="intro">A read-only walkthrough of an invented buffer and FIFO copy protocol. These are not native GPU observations. Logical ticks are supplied labels with no wall-clock conversion.</p>
+<p>No browser-to-native bridge, hardware access or live execution. This scenario is separate from the temperature evidence workbench.</p>
+<p id="interface-status" role="status">Precomputed results are hidden until local content-identity checks finish.</p>
+<noscript><p>JavaScript and WebCrypto on HTTPS or localhost are required to check and display this precomputed scenario.</p></noscript>
+<div id="interface-results" hidden>
+<section aria-labelledby="interface-summary-title">
+<h2 id="interface-summary-title">Entire-trace software counters</h2>
+<p id="interface-notice"></p>
+<p>Counts below describe the full trace, regardless of the selected step. No runtime, throughput, physical latency or hardware qualification is measured.</p>
+<dl id="interface-counters" class="counters"></dl>
+</section>
+<section aria-labelledby="interface-state-title">
+<h2 id="interface-state-title">Inspect a precomputed state</h2>
+<p>The trace demonstrates snapshot-at-enqueue, a FIFO-order refusal, duplicate completion, an out-of-bounds write, reset cancellation and a regressing tick. A refusal leaves the model state unchanged.</p>
+<label for="interface-step">Recorded step (0 is the initial state)</label>
+<input id="interface-step" type="range" min="0" max="16" step="1" value="0">
+<div class="step-buttons"><button id="interface-previous" type="button">Previous step</button><button id="interface-next" type="button">Next step</button></div>
+<p id="interface-selected" aria-live="polite"></p>
+<dl class="identities"><dt>Selected state SHA-256</dt><dd id="interface-state-hash"></dd></dl>
+<div class="state-columns"><div><h3>Command and effects</h3><pre id="interface-command" tabindex="0" aria-label="Selected command and effects"></pre></div><div><h3>Buffers and FIFO state</h3><pre id="interface-state" tabindex="0" aria-label="Selected buffer and FIFO state"></pre></div></div>
+</section>
+<section aria-labelledby="interface-events-title">
+<h2 id="interface-events-title">Accepted and refused event trail</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Synthetic command event trail, scroll horizontally if needed"><table><caption>All invented commands, in input order</caption><thead><tr><th scope="col">Step</th><th scope="col">Logical tick</th><th scope="col">Operation</th><th scope="col">Outcome</th><th scope="col">Classification / refusal</th></tr></thead><tbody id="interface-events"></tbody></table></div>
+</section>
+<section aria-labelledby="interface-identity-title">
+<h2 id="interface-identity-title">Provenance and content identities</h2>
+<p id="interface-generator"></p>
+<p>The generator source hash is recorded provenance. Browser checks compare the bundled trace, model contract, report and states to their bundled identities. Matching content hashes do not prove authorship, authenticity, implementation correctness or permission to act.</p>
+<dl class="identities"><dt>Trace ID</dt><dd id="interface-trace-id"></dd><dt>Model ID</dt><dd id="interface-model-id"></dd><dt>Model contract SHA-256</dt><dd id="interface-model-hash"></dd><dt>Exact input text SHA-256</dt><dd id="interface-raw-hash"></dd><dt>Canonical input SHA-256</dt><dd id="interface-content-hash"></dd><dt>Report SHA-256</dt><dd id="interface-report-hash"></dd></dl>
+<p><a href="./interface-model-fixture.mjs">Bundled precomputed scenario module</a></p>
+<details><summary>Exact invented input text</summary><pre id="interface-raw" tabindex="0" aria-label="Exact invented input text"></pre></details>
+<details><summary>Complete model contract</summary><pre id="interface-model" tabindex="0" aria-label="Complete synthetic model contract"></pre></details>
+<details><summary>Complete precomputed report</summary><pre id="interface-report" tabindex="0" aria-label="Complete precomputed synthetic report"></pre></details>
+</section>
+</div>
+</main>
+<footer><span data-build-source>Source revision unavailable</span><p><a href="../LICENSE.txt">Project licence (AGPL-3.0)</a></p></footer>
+</body>
+</html>
