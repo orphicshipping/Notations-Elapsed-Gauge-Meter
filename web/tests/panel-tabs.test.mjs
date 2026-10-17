@@ -32,7 +32,7 @@ test('late chart loading announces current panel without reopening hidden view; 
 });
 test('tab and panel relationships are explicit and styling includes active and reduced-motion states',async()=>{
  const html=await readFile(new URL('../index.html',import.meta.url),'utf8'),css=await readFile(new URL('../style.css',import.meta.url),'utf8');
- assert.match(html,/role="tablist" aria-label="MicroGauge data panels"/);
+ assert.match(html,/role="tablist" aria-label="Notations-Elapsed-Gauge-Meter data panels"/);
  for(const id of ['setup','signals','evidence']){
   assert.match(html,new RegExp(`id="tab-${id}"[^>]*role="tab"[^>]*aria-controls="panel-${id}"`));
   assert.match(html,new RegExp(`id="panel-${id}" role="tabpanel" aria-labelledby="tab-${id}" tabindex="0"`));
