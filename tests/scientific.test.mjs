@@ -5,6 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {ingest, analyze, SCHEMA} from '../src/scientific.mjs';
 import {demoEvidence} from '../src/evidence.mjs';
 const envelope = () => ({schema: SCHEMA, provenance: {kind: 'synthetic', sourceId: 'test-only', sourceRevision: '1', description: 'Deterministic test fixture; never measured'}, evidence: demoEvidence()});
@@ -89,7 +90,7 @@ test('CLI writes JSON for valid input, refuses invalid UTF-8, oversized and malf
   const dir = mkdtempSync(join(tmpdir(), 'microgauge-test-'));
   try {
     const path = join(dir, 'evidence.json');
-    const cli = new URL('../src/cli.mjs', import.meta.url).pathname;
+    const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
     for (const [content, status] of [[raw(), 0], ['{', 1], [Buffer.from([0xff]), 1], [Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(raw())]), 1], [' '.repeat(1024 * 1024 + 1), 1]]) {
       writeFileSync(path, content);
       const result = spawnSync(process.execPath, [cli, path], {encoding: 'utf8', timeout: 10000});

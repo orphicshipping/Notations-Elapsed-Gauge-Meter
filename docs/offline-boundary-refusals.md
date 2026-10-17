@@ -123,3 +123,13 @@ root parse refusal appears instead. A temporary module-loader mutation removing
 only the depth guard makes this test fail (0/1), so an unrelated invalid array
 root can no longer produce a false-positive depth test. No parser change is
 needed or made.
+
+## Native CLI test path
+
+`tests/scientific.test.mjs` converts the CLI file URL with Node's
+`fileURLToPath`, rather than passing URL `.pathname` as an operating-system path.
+The CLI implementation is unchanged. A Linux regression run through a symlink
+whose name contains spaces and `%`, with Node's preserve-symlinks flags, failed
+before the test-path correction (0/1) and passed afterward (1/1). This verifies
+native path decoding locally and makes the test platform-aware; it is not a
+Windows execution result and does not erase the inherited Windows failure.
