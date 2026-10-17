@@ -1,6 +1,6 @@
 /** Offline only, pure. Schema /2 adds per-reading uncertainty statements beside unchanged /1 evidence.
  * Uncertainty values are source assertions, never independently verified. No covariance yet:
- * each statement is treated alone; correlated components are not modelled (see PRIORITY1.md). */
+ * each statement is treated alone; correlated components are not modelled or propagated. */
 export {freeze} from './scientific-core.mjs';
 import {parseDocument, parseSource, validateSourceDocument, freeze, SCHEMA as SCHEMA_V1} from './scientific-core.mjs';
 import {evaluateFrame} from './evidence.mjs';
@@ -21,6 +21,15 @@ export const DECISION_RULE = freeze({
 });
 const validated = new WeakSet();
 function check(c, m) {if (!c) throw new TypeError(`Invalid scientific evidence: ${m}`);}
+
+/** Tooling-boundary exception only; not a scientific decision or reason code. */
+export class ScientificArithmeticRefusal extends TypeError {
+  constructor(message) {
+    super(`Invalid scientific evidence: ${message}`);
+    this.name = 'ScientificArithmeticRefusal';
+    this.code = 'SCIENTIFIC_ARITHMETIC_UNREPRESENTABLE';
+  }
+}
 
 function validateStatement(s, label) {
   check(s !== null && typeof s === 'object' && !Array.isArray(s), `${label} must be an object`);
@@ -64,11 +73,14 @@ export function migrateV1ToV2(rawV1, sha256OfRawV1) {
     migratedFrom: {schema: SCHEMA_V1, sha256: sha256OfRawV1}});
 }
 
-/** Pure three-way decision for one temperature reading. */
+/** Pure three-way decision for one temperature reading. Throws TypeError before
+ * returning a decision if binary64 expanded uncertainty or endpoints overflow. */
 export function decideReading(value, statement, limits = PROCEDURE.temperature) {
   if (!statement || statement.state !== SUPPLIED) return freeze({decision: 'INDETERMINATE', reason: 'uncertainty not supplied', expandedUncertainty: null, interval: null});
   const U = statement.coverageFactor * statement.standardUncertainty;
+  if (!Number.isFinite(U)) throw new ScientificArithmeticRefusal('expanded uncertainty k * u must be finite');
   const lo = value - U, hi = value + U;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) throw new ScientificArithmeticRefusal('uncertainty interval endpoints value +/- U must be finite');
   const {rejectAtOrAbove: max, rejectBelow: min} = limits;
   const decision = (hi < max && lo >= min) ? 'PASS' : (lo >= max || hi < min) ? 'FAIL' : 'INDETERMINATE';
   const reason = decision === 'PASS' ? 'interval inside limits' : decision === 'FAIL' ? 'interval wholly outside limits' : 'interval straddles a limit';

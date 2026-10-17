@@ -23,6 +23,29 @@ Programmatic entry points in `src/scientific.mjs`:
   and SHA-256 of its UTF-8 representation, preserving whitespace and source order.
 - `analyze(rawText)` revalidates input and returns an immutable descriptive report.
 
+These entry points, the CLI and the shipped browser workbench accept
+`microgauge-scientific/1`. A separate Node API in `src/scientific-v2.mjs` provides
+`ingestV2`, `analyzeV2`, `analyzeV2Result` and `migrate` for `/2` uncertainty statements; it is not wired
+into the shipped browser workbench or CLI. Its report embeds a decision rule and
+input/report hashes, without the separate procedure digest used by `/1`.
+Uncertainty statements are unverified and evaluated independently; covariance is
+not propagated. Extreme finite `/2` inputs that overflow expanded uncertainty or
+interval endpoints now produce a named `ScientificArithmeticRefusal` before report
+hashing. `analyzeV2Result` catches that arithmetic refusal and returns a versioned,
+non-actionable tooling result with no partial report; successful results embed the
+unchanged `/2` report. Malformed input and unexpected implementation exceptions
+retain their existing exception behavior. The original `analyzeV2` still throws
+the named arithmetic refusal for compatibility with its throwing API. See
+[the exact boundary and regression contract](offline-boundary-refusals.md).
+This adds no uncertainty, tolerance, coverage-factor or scientific reason policy.
+
+The separate [offline interface research workflow](offline-research-workflow.md)
+uses a newly invented synthetic protocol. Its buffer/queue traces and logical-tick
+measurements are not scientific `/1` or `/2` evidence, native captures or physical
+measurement qualification. The binding descriptor validator remains declaration
+tooling; it performs no native decoding, unit conversion, clock comparison or
+scientific evaluation.
+
 CLI invalid UTF-8 and a leading UTF-8 BOM are rejected rather than silently normalized.
 The immutable ingested record retains signed zero; ordinary JSON report serialization
 may render -0 as 0, so the exact raw source remains the forensic record. Hashing identifies
