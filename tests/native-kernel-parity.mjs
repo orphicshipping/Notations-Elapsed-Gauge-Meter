@@ -10,6 +10,7 @@ import {runNativeKernel, prepareNativeRequest, validateNativeResponse, NATIVE_LI
 import {generateSyntheticTrace, inspectSyntheticTrace} from '../src/offline-fuzz.mjs';
 import {contentSHA256} from '../src/content-identity.mjs';
 import {nativeSourceIdentity} from '../scripts/build-native-kernel.mjs';
+import {reverseObjectKeys, assertReorderedPayload, SUCCESS_CONFIG, successfulTransitionWitnesses, assertSuccessfulTransitions} from './native-parity-witnesses.mjs';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const args = process.argv.slice(2);
@@ -82,7 +83,9 @@ for (const commands of edges) {
   for (const target of inspectSyntheticTrace(rawText).signatures) await run('minimize', {rawText, target, maxOracleCalls: 64});
 }
 assert.deepEqual([...seen].sort(), ['TICK_REGRESSION','BUFFER_EXISTS','BUFFER_COUNT_LIMIT','BUFFER_BYTES_LIMIT','BUFFER_UNKNOWN','WRITE_OUT_OF_RANGE','JOB_ID_REUSED','SOURCE_UNKNOWN','DESTINATION_UNKNOWN','SOURCE_OUT_OF_RANGE','DESTINATION_OUT_OF_RANGE','QUEUE_LIMIT','JOB_ALREADY_COMPLETED','JOB_UNKNOWN','COMPLETION_OUT_OF_ORDER'].sort());
-// Arbitrary grammar-valid traces exercise paths not restricted to the generator's six-step recipe.
+// Preserve arbitrary grammar-valid negative coverage. These traces may be refusal-dominated;
+// they are not evidence of successful enqueue, completion, or cancellation coverage.
+const grammarSummary = {commands: 0, accepted: 0, refused: 0, tickRegressions: 0, enqueuedJobs: 0, completedJobs: 0, cancelledJobs: 0};
 for (let caseIndex = 0; caseIndex < 24; caseIndex++) {
   const next = () => {lcg = (Math.imul(lcg, 1664525) + 1013904223) >>> 0; return lcg;};
   const commands = Array.from({length: 48}, () => {
@@ -93,10 +96,36 @@ for (let caseIndex = 0; caseIndex < 24; caseIndex++) {
     if (op === 3) return complete(job, tick);
     return {op: 'reset', tick};
   });
-  await run('analyze', {rawText: trace(commands)}, lcg);
+  const report = (await run('analyze', {rawText: trace(commands)}, lcg)).result;
+  for (const key of Object.keys(grammarSummary)) {
+    grammarSummary[key] += key === 'tickRegressions' ? report.events.filter(event => event.reasonCode === 'TICK_REGRESSION').length : report.measurements[key];
+  }
 }
-const reordered = JSON.stringify(JSON.parse(raw), Object.keys(JSON.parse(raw)).reverse());
-await run('analyze', {rawText: reordered});
+assert.equal(grammarSummary.commands, 1152);
+// A separate finite state-aware corpus requires real accepted transitions and independently
+// constructed byte/state expectations, not merely agreement on a stream of refusals.
+const successes = successfulTransitionWitnesses();
+assert.equal(SUCCESS_CONFIG.modelRevision, NATIVE_MODEL_REVISION);
+assert.equal(successes.length, 12);
+const successSummary = {commands: 0, accepted: 0, refused: 0, enqueuedJobs: 0, completedJobs: 0, cancelledJobs: 0, resets: 0};
+for (const witness of successes) {
+  const result = await run('analyze', {rawText: witness.rawText}, witness.seed);
+  assert.equal(result.classification, 'accepted');
+  assertSuccessfulTransitions(witness, result.result);
+  for (const key of Object.keys(successSummary)) successSummary[key] += result.result.measurements[key];
+}
+assert.deepEqual(successSummary, {commands: 228, accepted: 228, refused: 0, enqueuedJobs: 72, completedJobs: 48, cancelledJobs: 24, resets: 12});
+// Start with an entirely accepted witness. A JSON.stringify key-list replacer would
+// silently erase nested provenance/command fields and only test INVALID_PROTOCOL.
+const reordered = JSON.stringify(reverseObjectKeys(JSON.parse(golden.result)));
+assertReorderedPayload(golden.result, reordered);
+assert.equal(inspectSyntheticTrace(golden.result).classification, 'accepted');
+const reorderedResult = await run('analyze', {rawText: reordered}, 42);
+assert.equal(reorderedResult.classification, 'accepted');
+assert.equal(reorderedResult.result.status, 'simulated');
+assert.equal(reorderedResult.result.measurements.accepted, 24);
+assert.equal(reorderedResult.result.measurements.refused, 0);
+assert.equal(reorderedResult.result.source.contentSha256, contentSHA256(JSON.parse(golden.result)));
 // Raw native negatives exercise its own parser rather than only the Node preflight.
 const good = prepareNativeRequest('analyze', {rawText: raw}, 42);
 function direct(bytes) {return spawnSync(binaryPath, [], {shell: false, input: bytes, timeout: 10000, maxBuffer: NATIVE_LIMITS.maxResponseBytes, env: {}});}
@@ -127,3 +156,5 @@ try {
   const replay = invoke('analyze', witness); assert.equal(replay.result.events[0].reasonCode, 'JOB_UNKNOWN');
 } finally {await rm(dir, {recursive: true, force: true});}
 process.stdout.write(`Compiled-native parity passed: ${checked} independent operations/negative cases; binary ${binarySha256}. Synthetic-only; no hardware or timing claims.\n`);
+process.stdout.write(`Grammar-valid negative corpus: 24 cases; ${JSON.stringify(grammarSummary)}.\n`);
+process.stdout.write(`State-aware successful corpus: ${successes.length} cases; ${JSON.stringify(successSummary)}; model ${SUCCESS_CONFIG.modelRevision}; configuration ${contentSHA256(SUCCESS_CONFIG)}; corpus ${contentSHA256(successes.map(({seed, rawText}) => ({seed, rawText})))}. Finite witnesses, not exhaustive state-space coverage.\n`);
