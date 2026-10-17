@@ -59,7 +59,6 @@ test('A2: guarded JSON, exact types/keys, Unicode and resource boundaries',()=>{
   assert.equal(validate(sent).status,'WELL_FORMED');sent.sentinels.push({native:-65,meaning:'Extra',evidenceRef:ref()});assert.equal(validate(sent).status,'INVALID');
   const refs=fixture();refs.evidenceRefs=Array.from({length:64},ref);assert.equal(validate(refs).status,'WELL_FORMED');
   refs.evidenceRefs.push(ref());assert.equal(validate(refs).status,'INVALID');
-  assert.equal(validate('['.repeat(17)+'0'+']'.repeat(17)).status,'INVALID');
   for(const value of [0,1.5,Number.MAX_SAFE_INTEGER+1]){const d=fixture();d.revision=value;assert.equal(validate(d).status,'INVALID');}
   for(const mutate of [d=>delete d.channel.id,d=>d.channel.id='',d=>d.fields.value='/bad~2escape',d=>d.fields.value='relative/path',d=>d.channel.command='x',d=>d.provider.version=false]){
     const d=fixture();mutate(d);assert.equal(validate(d).status,'INVALID');
@@ -231,4 +230,62 @@ test('R4: decoded non-object roots retain their own diagnostic alongside invento
   const malformed=validate('{',mismatched);
   assert.deepEqual(malformed.diagnostics.map(d=>[d.code,d.path]),[
     ['BINDING_DOCUMENT_INVALID',''],['BINDING_EVIDENCE_HASH_MISMATCH','/evidenceInventory/0/bytes']]);
+});
+
+
+test('boundary: numeric-looking unknown object keys sort lexically at every level',()=>{
+  const unknown={'2':null,'10':null,'01':null};
+  for(const target of ['', 'provider', 'statusMap/0', 'evidenceRefs/0']){
+    const d=fixture(), container=target?target.split('/').reduce((v,k)=>v[k],d):d;
+    Object.assign(container,unknown);
+    const prefix=target?'/'+target:'';
+    assert.deepEqual(validate(d).diagnostics.map(x=>x.path),['01','10','2'].map(k=>prefix+'/'+k),target||'root');
+  }
+  const inv=inventory();Object.assign(inv[0],unknown);
+  assert.deepEqual(validate(fixture(),inv).diagnostics.map(x=>x.path),['01','10','2'].map(k=>'/evidenceInventory/0/'+k));
+  const d=fixture(),long='x'.repeat(1025);
+  d.extra={'2':{'2':long,'10':long},'10':{'2':long,'10':long}};
+  assert.deepEqual(validate(d).diagnostics.map(x=>x.path),[
+    '/extra','/extra/10/10','/extra/10/2','/extra/2/10','/extra/2/2']);
+  // An unknown descriptor object may have the same name as inventory paths.
+  const collision=fixture();collision.evidenceInventory={'2':long,'10':long};
+  assert.deepEqual(validate(collision).diagnostics.map(x=>x.path),[
+    '/evidenceInventory','/evidenceInventory/10','/evidenceInventory/2']);
+});
+
+test('boundary: genuine array indexes sort numerically, object keys within them lexically',()=>{
+  const d=fixture();d.statusMap=Array.from({length:12},(_,i)=>({native:i,normalized:'bad'}));
+  assert.deepEqual(validate(d).diagnostics.map(x=>x.path),Array.from({length:12},(_,i)=>'/statusMap/'+i+'/normalized'));
+  d.statusMap.forEach(s=>s.normalized='valid');
+  for(const i of [2,10])Object.assign(d.statusMap[i],{'2':null,'10':null});
+  assert.deepEqual(validate(d).diagnostics.map(x=>x.path),[
+    '/statusMap/2/10','/statusMap/2/2','/statusMap/10/10','/statusMap/10/2']);
+  const inv=Array.from({length:12},()=>({...inventory()[0],sha256:'invalid'}));
+  assert.deepEqual(validate(fixture(),inv).diagnostics.filter(x=>x.path.startsWith('/evidenceInventory/')).map(x=>x.path),
+    Array.from({length:12},(_,i)=>'/evidenceInventory/'+i+'/sha256'));
+  const locs=inventory();locs[0].locators=Array.from({length:12},(_,i)=>[2,10].includes(i)?'':ref().locator+i);
+  assert.deepEqual(validate(fixture(),locs).diagnostics.filter(x=>x.path.startsWith('/evidenceInventory/')).map(x=>x.path),
+    ['/evidenceInventory/0/locators/2','/evidenceInventory/0/locators/10']);
+  const nested=fixture();nested.extra={rows:Array.from({length:12},(_,i)=>[2,10].includes(i)?{'2':'x'.repeat(1025),'10':'x'.repeat(1025)}:null)};
+  assert.deepEqual(validate(nested).diagnostics.map(x=>x.path),[
+    '/extra','/extra/rows/2/10','/extra/rows/2/2','/extra/rows/10/10','/extra/rows/10/2']);
+});
+
+test('boundary: inherited depth-16 guard is independently observable on an object root',()=>{
+  const atDepth=depth=>{
+    const d=fixture();let value=0;
+    for(let i=1;i<depth;i++)value=[value];
+    d.depthProbe=value;return JSON.stringify(d);
+  };
+  const acceptedDepth=atDepth(16),excessDepth=atDepth(17);
+  // Both are ordinary JSON with the same exact-key violation. At depth 16 the
+  // parser must reach shape validation; at 17 it must stop at the parser guard.
+  for(const raw of [acceptedDepth,excessDepth]){
+    assert.ok(Buffer.byteLength(raw)<65536);
+    assert.equal(JSON.parse(raw).schema,'microgauge-binding-draft/1');
+  }
+  assert.deepEqual(validate(acceptedDepth).diagnostics,[{
+    code:'BINDING_DOCUMENT_INVALID',path:'/depthProbe',detail:'Unknown key.'}]);
+  assert.deepEqual(validate(excessDepth).diagnostics,[{
+    code:'BINDING_DOCUMENT_INVALID',path:'',detail:'Malformed, duplicate-key or over-depth JSON.'}]);
 });

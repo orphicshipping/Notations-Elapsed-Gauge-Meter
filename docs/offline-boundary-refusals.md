@@ -63,3 +63,27 @@ After the guards, the uncertainty, overflow and /2 eligibility suites passed
 overflowing input, proving that report hashing does not begin. The source
 acceptance, direct APIs, pure summary, Node adapter, finite controls,
 not-supplied controls and existing ineligible-reading records are covered.
+
+## Draft diagnostic ordering and parser-depth boundary
+
+Diagnostic paths retain the draft's declared field order. Only indexes beneath
+actual array containers are sorted numerically. Unknown object keys, including
+`"01"`, `"10"` and `"2"`, use lexical ordering at every object level. Array
+containers come from parsed descriptor data or safely inspected inventory data;
+no untrusted getters or proxy traps are introduced. Internal source/container
+context keeps an unknown descriptor object named `evidenceInventory` distinct
+from the actual caller inventory even though their diagnostic paths overlap.
+The returned diagnostic schema and reason codes are unchanged.
+
+The ordering regressions first failed 2/16 binding tests; the repaired suite
+passes 16/16, including R3/R4 and the retained full /1 and /2 report-byte fixtures.
+Genuine descriptor and inventory arrays, locators, object keys inside arrays,
+nested unknown data and the inventory-name collision are covered.
+
+The inherited JSON nesting bound remains 16 containers. Its regression now
+uses the same otherwise-valid object-root descriptor with an unknown depth probe
+at depth 16 and 17. At 16, only the unknown-key diagnostic appears; at 17, the
+root parse refusal appears instead. A temporary module-loader mutation removing
+only the depth guard makes this test fail (0/1), so an unrelated invalid array
+root can no longer produce a false-positive depth test. No parser change is
+needed or made.
