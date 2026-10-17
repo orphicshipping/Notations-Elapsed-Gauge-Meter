@@ -18,26 +18,19 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const ptr=s=>String(s).replaceAll('~','~0').replaceAll('/','~1');
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const INVALID=new Set(['BINDING_DOCUMENT_INVALID','BINDING_VERSION_UNSUPPORTED','BINDING_MAPPING_CONFLICT','BINDING_EVIDENCE_HASH_MISMATCH']);
-const ORDER={'':TOP,provider:['id','version','nativeSchemaId','nativeSchemaVersion'],device:['identityField','scope'],
-  channel:['id','quantityKind','boundary','nativeUnit','canonicalUnit','unitBasis','signConvention'],
-  fields:['value','status','sourceTime','acquisitionStart','acquisitionEnd','sequence'],statusMap:['native','normalized'],
-  sentinels:['native','meaning','evidenceRef'],conversion:['operation','evidenceRefs'],
-  clock:['sourceDomain','acquisitionDomain','epochEvidenceRef','updateMeaning','uncertaintyEvidenceRef'],evidenceInventory:['sha256','bytes','locators']};
-function comparePaths(a,b,arraysA,arraysB){
-  const aa=a.split('/').slice(1),bb=b.split('/').slice(1);let parent=[],schemaPath=[];
+function comparePaths(a,b,contextA,contextB){
+  const aa=a.split('/').slice(1),bb=b.split('/').slice(1);let parent=[];
   for(let i=0;i<Math.min(aa.length,bb.length);i++){
-    const x=aa[i],y=bb[i],path=parent.length?'/'+parent.join('/'):'',inArray=arraysA.has(path);
-    // Descriptor unknown keys can share the inventory diagnostic namespace.
-    // Keep object and array containers distinct even when their paths coincide.
-    if(inArray!==arraysB.has(path))return inArray?1:-1;
+    const x=aa[i],y=bb[i],path=parent.length?'/'+parent.join('/'):'',inArray=contextA.arrays.has(path);
+    // Identical diagnostic paths can describe distinct caller/descriptor data.
+    if(inArray!==contextB.arrays.has(path))return inArray?1:-1;
+    const order=contextA.orders.get(path),other=contextB.orders.get(path);
+    if(Boolean(order)!==Boolean(other))return order?1:-1;
     if(x!==y){
       if(inArray&&/^\d+$/.test(x)&&/^\d+$/.test(y))return Number(x)-Number(y);
-      const name=schemaPath.join('/');
-      const order=Object.hasOwn(ORDER,name)?ORDER[name]:/(?:evidenceRefs|EvidenceRef|evidenceRef)$/.test(name)?['sha256','locator']:[];
-      const rank=k=>order.includes(k)?order.indexOf(k):order.length;
+      const rank=k=>order?.includes(k)?order.indexOf(k):order?.length??0;
       return rank(x)-rank(y)||(x<y?-1:1);
     }
-    if(!inArray)schemaPath.push(x);
     parent.push(x);
   }return aa.length-bb.length;
 }
@@ -59,11 +52,13 @@ function dataValues(v,array=false){
 
 /** Only in-memory declared data and caller-supplied bytes; no I/O or conversions. */
 export function validateBindingDraft(rawDescriptorText,evidenceInventory) {
-  const diagnostics=[],containers=new WeakMap();let arrayPaths=new Set(),descriptorSha256=null,doc=null,decoded=false,structureValid=true;
-  const add=(code,path,detail)=>{const d={code,path,detail};diagnostics.push(d);containers.set(d,arrayPaths);if(code==='BINDING_DOCUMENT_INVALID')structureValid=false;};
+  const diagnostics=[],containers=new WeakMap();let context={arrays:new Set(),orders:new Map([['',TOP]])},descriptorSha256=null,doc=null,decoded=false,structureValid=true;
+  const add=(code,path,detail)=>{const d={code,path,detail};diagnostics.push(d);containers.set(d,context);if(code==='BINDING_DOCUMENT_INVALID')structureValid=false;};
   const bad=(path,detail)=>add('BINDING_DOCUMENT_INVALID',path,detail);
   const object=(v,keys,p)=>{
     if(!plain(v)){bad(p,'Expected an exact-key object.');return false;}
+    // Only a real schema-validation site confers declared field ordering.
+    context.orders.set(p,keys);
     for(const k of keys)if(!Object.hasOwn(v,k))bad(p+'/'+ptr(k),'Required key is absent.');
     for(const k of Object.keys(v).sort())if(!keys.includes(k))bad(p+'/'+ptr(k),'Unknown key.');
     return true;
@@ -78,7 +73,7 @@ export function validateBindingDraft(rawDescriptorText,evidenceInventory) {
   const list=(v,p)=>{if(!Array.isArray(v)||v.length>64){bad(p,'Expected an array of at most 64 entries.');return false;}return true;};
   const sources=new Map(),ambiguous=new Set(),references=[];let byteCount=0;
   try{
-    const items=dataValues(evidenceInventory,true);arrayPaths.add('/evidenceInventory');
+    const items=dataValues(evidenceInventory,true);context.arrays.add('/evidenceInventory');
     items.forEach((item,i)=>{
       const p='/evidenceInventory/'+i;
       try{
@@ -89,7 +84,7 @@ export function validateBindingDraft(rawDescriptorText,evidenceInventory) {
         if(!types.isUint8Array(r.bytes)||![Uint8Array.prototype,Buffer.prototype].includes(Object.getPrototypeOf(r.bytes)))throw Error('Expected Uint8Array bytes.');
         const length=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'byteLength').get.call(r.bytes);
         byteCount+=length;if(byteCount>1048576)throw Error('Inventory exceeds 1 MiB.');
-        const locators=dataValues(r.locators,true),seen=new Set();arrayPaths.add(p+'/locators');
+        const locators=dataValues(r.locators,true),seen=new Set();context.arrays.add(p+'/locators');
         for(let j=0;j<locators.length;j++){
           if(!text(locators[j],p+'/locators/'+j))continue;
           if(seen.has(locators[j]))bad(p+'/locators/'+j,'Duplicate locator.');seen.add(locators[j]);
@@ -103,7 +98,7 @@ export function validateBindingDraft(rawDescriptorText,evidenceInventory) {
     });
   }catch{bad('/evidenceInventory','Expected at most 64 unambiguous plain inventory records.');}
   // Separate parsed descriptor containers from inspected caller inventory.
-  arrayPaths=new Set();
+  context={arrays:new Set(),orders:new Map([['',TOP]])};
   const ref=(v,p)=>{if(object(v,['sha256','locator'],p)){
     const h=typeof v.sha256==='string'&&HASH.test(v.sha256);if(!h)bad(p+'/sha256','Expected lowercase SHA-256.');
     const l=text(v.locator,p+'/locator');if(h&&l)references.push({value:v,path:p});
@@ -111,7 +106,7 @@ export function validateBindingDraft(rawDescriptorText,evidenceInventory) {
   const refs=(v,p)=>{if(list(v,p))v.forEach((r,i)=>ref(r,p+'/'+i));};
   function bounded(v,p=''){
     // Record actual parsed array containers; digit-only object keys stay lexical.
-    if(Array.isArray(v))arrayPaths.add(p);
+    if(Array.isArray(v))context.arrays.add(p);
     if(typeof v==='string'&&(v.length>1024||!v.isWellFormed()))bad(p,'Decoded string exceeds limit or has an unpaired surrogate.');
     if(typeof v==='number'&&!Number.isFinite(v))bad(p,'Numbers must be finite.');
     if(v&&typeof v==='object')for(const k of Object.keys(v)){

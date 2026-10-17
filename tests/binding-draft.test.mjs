@@ -289,3 +289,24 @@ test('boundary: inherited depth-16 guard is independently observable on an objec
   assert.deepEqual(validate(excessDepth).diagnostics,[{
     code:'BINDING_DOCUMENT_INVALID',path:'',detail:'Malformed, duplicate-key or over-depth JSON.'}]);
 });
+
+test('boundary: unknown descriptor subtrees never inherit named schema field order',()=>{
+  const long='x'.repeat(1025),unknown={sha256:long,bytes:long};
+  const objectCollision=fixture();objectCollision.evidenceInventory=unknown;
+  assert.deepEqual(validate(objectCollision).diagnostics.map(x=>x.path),[
+    '/evidenceInventory','/evidenceInventory/bytes','/evidenceInventory/sha256']);
+  const arrayCollision=fixture();
+  arrayCollision.evidenceInventory=Array.from({length:12},(_,i)=>[2,10].includes(i)?unknown:null);
+  assert.deepEqual(validate(arrayCollision).diagnostics.map(x=>x.path),[
+    '/evidenceInventory','/evidenceInventory/2/bytes','/evidenceInventory/2/sha256',
+    '/evidenceInventory/10/bytes','/evidenceInventory/10/sha256']);
+  const nested=fixture();nested.extra={evidenceRef:{sha256:long,locator:long}};
+  assert.deepEqual(validate(nested).diagnostics.map(x=>x.path),[
+    '/extra','/extra/evidenceRef/locator','/extra/evidenceRef/sha256']);
+  // Actual inventory and reference records still use their declared field order.
+  const inv=Array.from({length:12},()=>({}));
+  assert.deepEqual(validate(fixture(),inv).diagnostics.filter(x=>x.path.startsWith('/evidenceInventory/')).map(x=>x.path),
+    Array.from({length:12},(_,i)=>['','/sha256','/sha256','/bytes','/locators'].map(s=>'/evidenceInventory/'+i+s)).flat());
+  const known=fixture();known.evidenceRefs=[{sha256:'bad',locator:''}];
+  assert.deepEqual(validate(known).diagnostics.map(x=>x.path),['/evidenceRefs/0/sha256','/evidenceRefs/0/locator']);
+});
