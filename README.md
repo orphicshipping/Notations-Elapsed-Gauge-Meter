@@ -2,21 +2,25 @@
 
 Current delivered increment
 
-An offline temperature-evidence backend and synthetic browser workbench. The
+An offline temperature-evidence backend, synthetic browser workbench, and an
+explicitly invented interface-model research harness. The
 Node/CLI and browser `microgauge-scientific/1` paths preserve and summarize supplied
 evidence. A separate Node API handles `/2` uncertainty statements; the shipped
 browser workbench and CLI do not accept `/2`. Results are descriptive and
 non-actionable, and provenance and qualification remain unverified assertions.
 
-GPU interface measurement, driver forensics and simulation-first driver fuzzing
-are broader research aims, not capabilities delivered by this increment. Live
-hardware collection and qualification are unavailable.
+The new Node-only research harness parses a versioned synthetic command protocol,
+simulates bounded buffers and a FIFO copy queue, and analyzes its trace using
+state hashes, byte counts and supplied logical ticks. Deterministic generation,
+malformed-input fuzzing and signature-preserving failure minimization operate on
+that model. These are software-model measurements and forensic reconstruction;
+they do not establish behavior of the installed GPU or any real driver interface.
+Live hardware collection and qualification are unavailable.
 
-Broader research aims (not implemented here)
+Research boundaries and remaining native work
 
 - Inspect public source or a private driver copy without loading it.
-- Build an offline harness around one explicitly identified parser, interface model or state machine.
-- Use synthetic inputs, deterministic seeds/replay, malformed-input tests, failure minimization and clear reports.
+- Bind a documented real interface or capture format to an independently reviewed acquisition contract.
 - Distinguish bugs in actual code from failures in our model. A model is not a firmware emulator.
 - Keep hardware access absent from the default backend.
 
@@ -37,7 +41,7 @@ Related work
 
 Repository status
 
-The repository contains an offline scientific backend, synthetic Gauge, GPU Setup and Evidence workbench, with local regression tests and pull-request Chromium validation. Live hardware collection and qualification are unavailable.
+The repository contains an offline scientific backend, synthetic Gauge, GPU Setup and Evidence workbench, and a Node-only synthetic interface research harness, with local regression tests and pull-request Chromium validation. Live hardware collection and qualification are unavailable.
 
 ## Offline scientific backend
 
@@ -46,13 +50,39 @@ explicit synthetic/reference/replay/observed provenance, immutable source record
 and validation-gated descriptive temperature analysis. It has no hardware or network
 access and cannot authorize actions. See [the contract and limitations](docs/SCIENTIFIC-BACKEND.md).
 
-Bounded parsing and refusal checks do not guarantee completion for every accepted
-numeric input. The separate `/2` API has a known interval-overflow defect that can
-prevent report generation for extreme finite inputs. Tests and historical CI
+The separate `/2` API explicitly refuses arithmetic that cannot produce finite
+expanded uncertainty or interval endpoints, before report hashing. Its supported
+`analyzeV2Result` wrapper returns a versioned tooling refusal with no partial report
+for those inputs; successful report bytes are unchanged. See
+[the boundary contract](docs/offline-boundary-refusals.md). Tests and historical CI
 establish only their recorded scope and revision, not measurement qualification.
 
 Run `npm test` or analyze an existing envelope with
 `node src/cli.mjs /path/to/scientific-envelope.json` (Node.js 22+).
+
+## Offline interface research workflow
+
+The [synthetic protocol and model](spec/simulated-interface-1.md) define every
+operation and bound. No NVIDIA binary format, register map, native clock or driver
+implementation is inferred. The [workflow guide](docs/offline-research-workflow.md)
+documents generation, replay, bounded parser fuzzing, outcome classification and
+signature-preserving minimization. For example, in a scratch directory:
+
+```sh
+node /path/to/repo/src/offline-research-cli.mjs generate --seed 7 --steps 24 --scenario valid > trace.json
+node /path/to/repo/src/offline-research-cli.mjs analyze trace.json > analysis.json
+node /path/to/repo/src/offline-research-cli.mjs fuzz --seed 7 --cases 20 --steps 24 > fuzz.json
+node /path/to/repo/src/offline-research-cli.mjs generate --seed 7 --steps 24 --scenario refusal > refusal.json
+node /path/to/repo/src/offline-research-cli.mjs minimize refusal.json --target refusal:JOB_UNKNOWN > minimized.json
+```
+
+Shell redirection above explicitly creates the output files; the CLI itself writes
+only stdout/stderr. The deliberate `JOB_UNKNOWN` refusal is a minimizer exercise,
+not a discovered implementation defect. Fuzz reports distinguish expected parser
+rejections and model refusals from invariant failures or unexpected exceptions.
+Zero unexpected failures is a bounded test result, not a general crash-freedom or
+real-driver coverage claim. Input, model, state and report hashes support replay
+and comparison but do not authenticate hardware provenance.
 
 ## Presentable offline demo
 
