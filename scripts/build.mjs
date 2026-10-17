@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {join, dirname, resolve} from 'node:path';
 
 export const WEB_FILES = Object.freeze([
+  'interface-model.html', 'interface-model.css', 'interface-model.mjs', 'interface-model-fixture.mjs',
   'index.html', 'tokens.css', 'style.css', 'chrome.mjs', 'storefront-origin.mjs', 'app.js', 'model.js', 'boot.mjs', 'renderer.mjs',
   'geometry.mjs', 'fallback.mjs', 'evidence-ui.mjs', 'evidence-controller.mjs', 'panel-tabs.mjs', 'panel-controller.mjs', 'setup-ui.mjs', 'setup-controller.mjs', 'favicon.svg',
   'fonts/title.otf', 'fonts/controls.otf', 'fonts/LICENSE.txt', 'fonts/pixel-7x5_thin.ttf',
@@ -65,9 +66,11 @@ export async function buildStatic(root, identity = {}) {
       await mkdir(dirname(join(staging, target)), {recursive: true});
       await copyFile(path, join(staging, target));
     }
-    const pagePath = join(staging, 'web/index.html');
-    const page = await readFile(pagePath, 'utf8');
-    await writeFile(pagePath, page.replace('<span data-build-source>Source revision unavailable</span>', renderSourceLink(identity)));
+    for (const name of ['index.html', 'interface-model.html']) {
+      const pagePath = join(staging, 'web', name);
+      const page = await readFile(pagePath, 'utf8');
+      await writeFile(pagePath, page.replace('<span data-build-source>Source revision unavailable</span>', renderSourceLink(identity)));
+    }
     await writeFile(join(staging, 'index.html'), ROOT_PAGE);
     await writeFile(join(staging, '.microgauge-build'), MARKER);
     if (existing) await rm(out, {recursive: true});
