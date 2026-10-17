@@ -1,6 +1,6 @@
 /** Offline only, pure. Schema /2 adds per-reading uncertainty statements beside unchanged /1 evidence.
  * Uncertainty values are source assertions, never independently verified. No covariance yet:
- * each statement is treated alone; correlated components are not modelled (see PRIORITY1.md). */
+ * each statement is treated alone; correlated components are not modelled or propagated. */
 export {freeze} from './scientific-core.mjs';
 import {parseDocument, parseSource, validateSourceDocument, freeze, SCHEMA as SCHEMA_V1} from './scientific-core.mjs';
 import {evaluateFrame} from './evidence.mjs';

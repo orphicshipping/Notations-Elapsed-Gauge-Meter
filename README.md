@@ -1,10 +1,18 @@
 # Notations-Turing-MicroGauge
 
-Purpose
+Current delivered increment
 
-A research project for GPU interface measurement, forensic investigation and simulation-first fuzzing. 
+An offline temperature-evidence backend and synthetic browser workbench. The
+Node/CLI and browser `microgauge-scientific/1` paths preserve and summarize supplied
+evidence. A separate Node API handles `/2` uncertainty statements; the shipped
+browser workbench and CLI do not accept `/2`. Results are descriptive and
+non-actionable, and provenance and qualification remain unverified assertions.
 
-Initial scope
+GPU interface measurement, driver forensics and simulation-first driver fuzzing
+are broader research aims, not capabilities delivered by this increment. Live
+hardware collection and qualification are unavailable.
+
+Broader research aims (not implemented here)
 
 - Inspect public source or a private driver copy without loading it.
 - Build an offline harness around one explicitly identified parser, interface model or state machine.
@@ -35,8 +43,13 @@ The repository contains an offline scientific backend, synthetic Gauge, GPU Setu
 
 A dependency-free Node.js backend now provides bounded evidence ingestion,
 explicit synthetic/reference/replay/observed provenance, immutable source records,
-and fail-closed descriptive temperature analysis. It has no hardware or network
+and validation-gated descriptive temperature analysis. It has no hardware or network
 access and cannot authorize actions. See [the contract and limitations](docs/SCIENTIFIC-BACKEND.md).
+
+Bounded parsing and refusal checks do not guarantee completion for every accepted
+numeric input. The separate `/2` API has a known interval-overflow defect that can
+prevent report generation for extreme finite inputs. Tests and historical CI
+establish only their recorded scope and revision, not measurement qualification.
 
 Run `npm test` or analyze an existing envelope with
 `node src/cli.mjs /path/to/scientific-envelope.json` (Node.js 22+).
@@ -68,4 +81,7 @@ The built footer exposes the project source revision and packaged project/font/T
 
 [CI run 38701038900](https://github.com/notationsystems/Notations-MicroGauge-Demo/actions/runs/38701038900) passed offline and Chromium checks for `ff461bfff0236807a2436e7049e3338a0fccd7d0`, whose tree matches merged `7d85772a9f7013cea286807145d9cc111f983c2c`. This is historical evidence, not a test result for subsequent edits. CI retains ten allowlisted synthetic PNG screenshots for one day; no private inputs or browser traces are uploaded.
 
-Documentation gap: `src/uncertainty-core.mjs` refers to `PRIORITY1.md`, which is absent from this repository. No verified equivalent has been identified; the reference remains unresolved.
+Historical documentation gap: the original uncertainty-core comment cited
+`PRIORITY1.md`, which is absent from this repository. The comment now states the
+implemented covariance limitation directly. No verified equivalent, replacement
+numerical policy or historical approval is inferred.

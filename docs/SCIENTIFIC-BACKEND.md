@@ -23,6 +23,16 @@ Programmatic entry points in `src/scientific.mjs`:
   and SHA-256 of its UTF-8 representation, preserving whitespace and source order.
 - `analyze(rawText)` revalidates input and returns an immutable descriptive report.
 
+These entry points, the CLI and the shipped browser workbench accept
+`microgauge-scientific/1`. A separate Node API in `src/scientific-v2.mjs` provides
+`ingestV2`, `analyzeV2` and `migrate` for `/2` uncertainty statements; it is not wired
+into the shipped browser workbench or CLI. Its report embeds a decision rule and
+input/report hashes, without the separate procedure digest used by `/1`.
+Uncertainty statements are unverified and evaluated independently; covariance is
+not propagated. Extreme finite `/2` inputs can overflow expanded uncertainty or
+interval endpoints and cause report hashing to throw. This known report-generation
+limitation does not authorize a numerical-policy change or any physical action.
+
 CLI invalid UTF-8 and a leading UTF-8 BOM are rejected rather than silently normalized.
 The immutable ingested record retains signed zero; ordinary JSON report serialization
 may render -0 as 0, so the exact raw source remains the forensic record. Hashing identifies
