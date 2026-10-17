@@ -1,0 +1,242 @@
+{
+  "modelRevision": "9a1756392b8bb821da774b02c91e9dfc1bdb68b0f22be7b975174363b25bb7e5",
+  "vectors": [
+    {
+      "configuration": {
+        "seed": 0,
+        "steps": 6,
+        "scenario": "valid"
+      },
+      "rawText": "{\"schema\":\"microgauge-simulated-interface/1\",\"traceId\":\"seed0-valid-n6\",\"provenance\":{\"kind\":\"synthetic\",\"generator\":\"offline-seeded-v1\",\"assertion\":\"invented-command-sequence\"},\"commands\":[{\"op\":\"allocate\",\"tick\":3,\"bufferId\":\"source\",\"size\":8},{\"op\":\"allocate\",\"tick\":5,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":6,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[132,19,86,189,248,247,234,65]},{\"op\":\"enqueue\",\"tick\":6,\"jobId\":\"job0\",\"sourceId\":\"source\",\"destinationId\":\"destination\",\"sourceOffset\":0,\"destinationOffset\":0,\"length\":8},{\"op\":\"complete\",\"tick\":9,\"jobId\":\"job0\"},{\"op\":\"reset\",\"tick\":11}]}",
+      "classification": "accepted",
+      "signatures": [],
+      "finalState": {
+        "epoch": 1,
+        "tick": 11,
+        "buffers": [],
+        "queue": [],
+        "usedJobIds": []
+      },
+      "measurements": {
+        "basis": "software-model-and-supplied-logical-ticks",
+        "tickUnit": "logical-tick",
+        "commands": 6,
+        "accepted": 6,
+        "refused": 0,
+        "allocatedBytes": 16,
+        "peakAllocatedBytes": 16,
+        "finalAllocatedBytes": 0,
+        "writtenBytes": 8,
+        "copiedBytes": 8,
+        "enqueuedJobs": 1,
+        "completedJobs": 1,
+        "cancelledJobs": 0,
+        "peakQueueDepth": 1,
+        "finalQueueDepth": 0,
+        "resets": 1,
+        "acceptedTickSpan": 8,
+        "completionLatencyTicks": {
+          "count": 1,
+          "sum": 3,
+          "min": 3,
+          "max": 3
+        }
+      },
+      "afterStateSha256": [
+        "eee9bccb769cbcaf059d1516f9bd744575e92b8afec5ecb7694281ffa1507d71",
+        "1403771cb559b8844ae8f5c43a9cf1e683b59a7701baa7860d9fbb9f4ca890c0",
+        "4d72872f3894264ec67480570bcf95ac4fbe172b4b0b3f71195b63c673c33252",
+        "c342c94ae2192f4a4c2badd37b1fad19c5ddb74b08b70f313042836b3e1d8c2f",
+        "fb4dfa6ea7bc8028402890ed105c8b0f9f1c3024acada1e544be2dea83df731a",
+        "9e5277e9b85e237c6e5040286d294a80b5e6072218af81bbaa4278190728daeb"
+      ]
+    },
+    {
+      "configuration": {
+        "seed": 1,
+        "steps": 24,
+        "scenario": "mixed"
+      },
+      "rawText": "{\"schema\":\"microgauge-simulated-interface/1\",\"traceId\":\"seed1-mixed-n24\",\"provenance\":{\"kind\":\"synthetic\",\"generator\":\"offline-seeded-v1\",\"assertion\":\"invented-command-sequence\"},\"commands\":[{\"op\":\"allocate\",\"tick\":0,\"bufferId\":\"source\",\"size\":8},{\"op\":\"allocate\",\"tick\":2,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":2,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[79,98,89,228,243,182,157,88]},{\"op\":\"write\",\"tick\":4,\"bufferId\":\"source\",\"offset\":64,\"bytes\":[52]},{\"op\":\"complete\",\"tick\":7,\"jobId\":\"job0\"},{\"op\":\"reset\",\"tick\":8},{\"op\":\"complete\",\"tick\":11,\"jobId\":\"missing\"},{\"op\":\"allocate\",\"tick\":12,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":15,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[142,149,240,143,162,153,36,51]},{\"op\":\"enqueue\",\"tick\":9,\"jobId\":\"job1\",\"sourceId\":\"source\",\"destinationId\":\"destination\",\"sourceOffset\":0,\"destinationOffset\":0,\"length\":8},{\"op\":\"complete\",\"tick\":19,\"jobId\":\"job1\"},{\"op\":\"reset\",\"tick\":20},{\"op\":\"allocate\",\"tick\":16,\"bufferId\":\"source\",\"size\":8},{\"op\":\"allocate\",\"tick\":24,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":27,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[250,17,60,107,206,213,48,207]},{\"op\":\"enqueue\",\"tick\":28,\"jobId\":\"job2\",\"sourceId\":\"source\",\"destinationId\":\"destination\",\"sourceOffset\":0,\"destinationOffset\":0,\"length\":8},{\"op\":\"complete\",\"tick\":24,\"jobId\":\"job2\"},{\"op\":\"reset\",\"tick\":32},{\"op\":\"complete\",\"tick\":35,\"jobId\":\"missing\"},{\"op\":\"allocate\",\"tick\":36,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":39,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[166,205,200,135,58,81,124,171]},{\"op\":\"enqueue\",\"tick\":40,\"jobId\":\"job3\",\"sourceId\":\"source\",\"destinationId\":\"destination\",\"sourceOffset\":0,\"destinationOffset\":0,\"length\":8},{\"op\":\"complete\",\"tick\":43,\"jobId\":\"missing\"},{\"op\":\"complete\",\"tick\":44,\"jobId\":\"missing\"}]}",
+      "classification": "expected-model-refusal",
+      "signatures": [
+        "refusal:WRITE_OUT_OF_RANGE",
+        "refusal:JOB_UNKNOWN",
+        "refusal:BUFFER_UNKNOWN",
+        "refusal:TICK_REGRESSION",
+        "refusal:SOURCE_UNKNOWN"
+      ],
+      "finalState": {
+        "epoch": 3,
+        "tick": 36,
+        "buffers": [
+          {
+            "bufferId": "destination",
+            "bytes": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "queue": [],
+        "usedJobIds": []
+      },
+      "measurements": {
+        "basis": "software-model-and-supplied-logical-ticks",
+        "tickUnit": "logical-tick",
+        "commands": 24,
+        "accepted": 9,
+        "refused": 15,
+        "allocatedBytes": 40,
+        "peakAllocatedBytes": 16,
+        "finalAllocatedBytes": 8,
+        "writtenBytes": 8,
+        "copiedBytes": 0,
+        "enqueuedJobs": 0,
+        "completedJobs": 0,
+        "cancelledJobs": 0,
+        "peakQueueDepth": 0,
+        "finalQueueDepth": 0,
+        "resets": 3,
+        "acceptedTickSpan": 36,
+        "completionLatencyTicks": {
+          "count": 0,
+          "sum": 0,
+          "min": null,
+          "max": null
+        }
+      },
+      "afterStateSha256": [
+        "711ab75beb2cb2d5e87f3839fd0c5b7191ad0dcf3c45d57d8363e483424c8a36",
+        "0aaea3a5dfa989707682795a47e4c984afad093560dbad5b0165f46bb747b5f6",
+        "75b381ec521d9ecc50f5a2b59f4d94eb1bd7c236ee260084ae314040fa7f02ac",
+        "75b381ec521d9ecc50f5a2b59f4d94eb1bd7c236ee260084ae314040fa7f02ac",
+        "75b381ec521d9ecc50f5a2b59f4d94eb1bd7c236ee260084ae314040fa7f02ac",
+        "ce2b68537f829a565fffcf55a2e53f9e1a588c2deb1a68b17a3ef4e4348ba52c",
+        "ce2b68537f829a565fffcf55a2e53f9e1a588c2deb1a68b17a3ef4e4348ba52c",
+        "5c35f718752f35b6d6f493d240c2495d5b1b85e1db0441522f64e9a4216d3dff",
+        "5c35f718752f35b6d6f493d240c2495d5b1b85e1db0441522f64e9a4216d3dff",
+        "5c35f718752f35b6d6f493d240c2495d5b1b85e1db0441522f64e9a4216d3dff",
+        "5c35f718752f35b6d6f493d240c2495d5b1b85e1db0441522f64e9a4216d3dff",
+        "ca263db5d6093a434e453faf07c4c5d94509c16071071b813256118d3707f529",
+        "ca263db5d6093a434e453faf07c4c5d94509c16071071b813256118d3707f529",
+        "e40a0c58f6f2da094df23cb65059e891f09500232ca80d4089f0cd93a0dc92d3",
+        "e40a0c58f6f2da094df23cb65059e891f09500232ca80d4089f0cd93a0dc92d3",
+        "e40a0c58f6f2da094df23cb65059e891f09500232ca80d4089f0cd93a0dc92d3",
+        "e40a0c58f6f2da094df23cb65059e891f09500232ca80d4089f0cd93a0dc92d3",
+        "05e65c741f767a7f9c16b2788c40d2406d9bdfbbaf4e6a484313eeddaf8f4d8b",
+        "05e65c741f767a7f9c16b2788c40d2406d9bdfbbaf4e6a484313eeddaf8f4d8b",
+        "3c95daed1d915c67c4dc025d0cfd5e7074e49e5619d7f26969d8869a8df13e8a",
+        "3c95daed1d915c67c4dc025d0cfd5e7074e49e5619d7f26969d8869a8df13e8a",
+        "3c95daed1d915c67c4dc025d0cfd5e7074e49e5619d7f26969d8869a8df13e8a",
+        "3c95daed1d915c67c4dc025d0cfd5e7074e49e5619d7f26969d8869a8df13e8a",
+        "3c95daed1d915c67c4dc025d0cfd5e7074e49e5619d7f26969d8869a8df13e8a"
+      ]
+    },
+    {
+      "configuration": {
+        "seed": 4294967295,
+        "steps": 24,
+        "scenario": "refusal"
+      },
+      "rawText": "{\"schema\":\"microgauge-simulated-interface/1\",\"traceId\":\"seed4294967295-refusal-n24\",\"provenance\":{\"kind\":\"synthetic\",\"generator\":\"offline-seeded-v1\",\"assertion\":\"invented-command-sequence\"},\"commands\":[{\"op\":\"allocate\",\"tick\":2,\"bufferId\":\"source\",\"size\":8},{\"op\":\"allocate\",\"tick\":3,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":3,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[179,118,93,24,151,10,225,204]},{\"op\":\"enqueue\",\"tick\":6,\"jobId\":\"job0\",\"sourceId\":\"source\",\"destinationId\":\"destination\",\"sourceOffset\":0,\"destinationOffset\":0,\"length\":8},{\"op\":\"complete\",\"tick\":8,\"jobId\":\"job0\"},{\"op\":\"reset\",\"tick\":9},{\"op\":\"allocate\",\"tick\":9,\"bufferId\":\"source\",\"size\":8},{\"op\":\"allocate\",\"tick\":12,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":14,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[145,188,235,78,85,176,79,98]},{\"op\":\"enqueue\",\"tick\":15,\"jobId\":\"job1\",\"sourceId\":\"source\",\"destinationId\":\"destination\",\"sourceOffset\":0,\"destinationOffset\":0,\"length\":8},{\"op\":\"complete\",\"tick\":15,\"jobId\":\"job1\"},{\"op\":\"reset\",\"tick\":18},{\"op\":\"allocate\",\"tick\":20,\"bufferId\":\"source\",\"size\":8},{\"op\":\"allocate\",\"tick\":21,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":21,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[127,210,9,212,35,38,77,72]},{\"op\":\"enqueue\",\"tick\":24,\"jobId\":\"job2\",\"sourceId\":\"source\",\"destinationId\":\"destination\",\"sourceOffset\":0,\"destinationOffset\":0,\"length\":8},{\"op\":\"complete\",\"tick\":26,\"jobId\":\"job2\"},{\"op\":\"reset\",\"tick\":27},{\"op\":\"allocate\",\"tick\":27,\"bufferId\":\"source\",\"size\":8},{\"op\":\"allocate\",\"tick\":30,\"bufferId\":\"destination\",\"size\":8},{\"op\":\"write\",\"tick\":32,\"bufferId\":\"source\",\"offset\":0,\"bytes\":[253,56,55,42,129,236,91,254]},{\"op\":\"enqueue\",\"tick\":33,\"jobId\":\"job3\",\"sourceId\":\"source\",\"destinationId\":\"destination\",\"sourceOffset\":0,\"destinationOffset\":0,\"length\":8},{\"op\":\"complete\",\"tick\":33,\"jobId\":\"job3\"},{\"op\":\"complete\",\"tick\":36,\"jobId\":\"missing\"}]}",
+      "classification": "expected-model-refusal",
+      "signatures": [
+        "refusal:JOB_UNKNOWN"
+      ],
+      "finalState": {
+        "epoch": 3,
+        "tick": 33,
+        "buffers": [
+          {
+            "bufferId": "destination",
+            "bytes": [
+              253,
+              56,
+              55,
+              42,
+              129,
+              236,
+              91,
+              254
+            ]
+          },
+          {
+            "bufferId": "source",
+            "bytes": [
+              253,
+              56,
+              55,
+              42,
+              129,
+              236,
+              91,
+              254
+            ]
+          }
+        ],
+        "queue": [],
+        "usedJobIds": [
+          "job3"
+        ]
+      },
+      "measurements": {
+        "basis": "software-model-and-supplied-logical-ticks",
+        "tickUnit": "logical-tick",
+        "commands": 24,
+        "accepted": 23,
+        "refused": 1,
+        "allocatedBytes": 64,
+        "peakAllocatedBytes": 16,
+        "finalAllocatedBytes": 16,
+        "writtenBytes": 32,
+        "copiedBytes": 32,
+        "enqueuedJobs": 4,
+        "completedJobs": 4,
+        "cancelledJobs": 0,
+        "peakQueueDepth": 1,
+        "finalQueueDepth": 0,
+        "resets": 3,
+        "acceptedTickSpan": 31,
+        "completionLatencyTicks": {
+          "count": 4,
+          "sum": 4,
+          "min": 0,
+          "max": 2
+        }
+      },
+      "afterStateSha256": [
+        "1b04cae4b25386065595d850ee480b5f68641027d65ced311e4d02c5b5251a2c",
+        "05974d004bf8d3844515e7997edf6cacf6b4c6a555dd9863f4bb22be09591740",
+        "7a55e5490c2e5df819070cd22222661288aca810239e342656aeab0229e31be4",
+        "31aad125490d78487a6920f13c73bb9e00a820e76ea8889b5d78c676424c1e02",
+        "83f054b44ccb33c8e59d173a56ff15d3594789cee7cd92cedbe93d139c3716be",
+        "1bb53ea210a8b7966eb0e1396ae796739670e79b2f867da026b16b8daf437d33",
+        "7c15422627776e5d8d8555e2dd6f404fbd79101afa906c4fa50774824bde27d3",
+        "62689f5f9c4438aa28d096d80c0a418bc0dd93e5a0086ba3d029118863924875",
+        "e7ef6507df393fad3f5430b84868fa490c1d5f754a483e7535e07f49951c436d",
+        "40aadb04f7056973173ca217ece49f14a0422f30fd55344c8db477e528253138",
+        "419cf942ef4a8f8d8d4529f764cc18093ced98b9b835c10ba4e5763fe6b6654c",
+        "edd996320544859db0bf03418dfa31ea5d44b0e6ac98598369689ddcfc5829a9",
+        "266c7ad06bca344fe2d0e124e961e144640fcf1189754fb6bba2b2be9330469b",
+        "3d8d659333da80e0737b67074b13ed6be6ba28af84e2de93f7af3b4252c01655",
+        "b29d7c2ff171db593b04b8267fed1dcb4568eb9a2ccf8397a6b43a85f2910283",
+        "7649bc9f36ac3004ca0bb0421c1defec047d1b12eea21833608223496f6b4e60",
+        "ad2bb16e54ed126af5536c01628a7109ad7ba42be5a1f725e2f434e76d014fb2",
+        "30cbbc96795f9a0c1132b878e9e6c5ce4bdb82eba8efbd62826b9417761f0c3a",
+        "8b2266d7a5a2e77758bfa0e1abd1ba157b896fd2dbf03924a87a55b730d7faeb",
+        "c41708ae31a2ae6786c793e67b9b49da8d5ed88ffd23abc0f715f998b2ed0e7b",
+        "0b6526e7d6fc8c195a82d24e910dd92d78f5a973db1078d3555f149917e09fb8",
+        "80ba324406b8ff535737b0ffa0d3d079fe9271968dc5a25732807cfc081407e2",
+        "26d29dae009287bd4c8c11e3ecec158e66983376759e5969756919c8ebff9f3d",
+        "26d29dae009287bd4c8c11e3ecec158e66983376759e5969756919c8ebff9f3d"
+      ]
+    }
+  ]
+}
